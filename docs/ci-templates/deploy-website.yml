@@ -1,0 +1,35 @@
+# Ready-to-Enable Cloudflare Workers Static Assets Deploy (Move to `.github/workflows/deploy-website.yml` in Phase 12!)
+name: Deploy Website (pdfjutsu.com)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "brand/**"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @pdfjutsu/shared build
+      - run: pnpm --filter @pdfjutsu/engine build
+      - run: pnpm --filter @pdfjutsu/ui build
+      - run: pnpm --filter web build
+      - name: Deploy to Cloudflare Workers Static Assets
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
