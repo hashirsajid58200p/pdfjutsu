@@ -20,11 +20,12 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import { PDFDocument, PDFName, PDFArray, PDFHexString, PDFNumber, PDFString, StandardFonts, rgb } from "pdf-lib";
-import fontkit from "@pdf-lib/fontkit";
-import { PNG } from "pngjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const engineReq = createRequire(path.resolve(__dirname, "../../packages/engine/package.json"));
+const { PDFDocument, PDFName, PDFHexString, PDFNumber, PDFString, rgb } = engineReq("pdf-lib");
+const fontkit = engineReq("@pdf-lib/fontkit");
+const { PNG } = engineReq("pngjs");
 const OUT_DIR = __dirname;
 
 const FONT_PATHS = {
@@ -333,7 +334,7 @@ async function generateInvoiceSubset() {
 }
 
 /**
- * 6. Urdu RTL document (Noto Naskh Arabic / Noto Nastaliq Urdu + mixed LTR digits)
+ * 6. Urdu RTL document (Noto Naskh Arabic with properly ordered digits + separate Latin font runs)
  */
 async function generateUrduRtl() {
   const doc = await PDFDocument.create();
@@ -343,39 +344,37 @@ async function generateUrduRtl() {
   const arabicFont = await doc.embedFont(readFont("arabicRegular"), { subset: false });
   const arabicBold = await doc.embedFont(readFont("arabicBold"), { subset: false });
   const latin = await doc.embedFont(readFont("sansRegular"), { subset: false });
+  const latinBold = await doc.embedFont(readFont("sansBold"), { subset: false });
 
   const page = doc.addPage([595, 842]);
   page.drawRectangle({ x: 40, y: 744, width: 515, height: 56, color: rgb(0.08, 0.09, 0.11) });
   page.drawText("PDFJutsu — Urdu RTL Document Fixture", {
-    x: 58, y: 766, size: 12, font: latin, color: rgb(0.95, 0.95, 0.93),
+    x: 58, y: 766, size: 12, font: latinBold, color: rgb(0.95, 0.95, 0.93),
   });
-
-  // Note: pdf-lib uses fontkit layout which shapes Arabic/Urdu ligatures when drawing Unicode strings.
-  const titleUrdu = "تجارتی رسید اور ادائیگی کی تفصیلات";
-  const line1 = "یہ دستاویز مکمل طور پر آف لائن ترمیم کے لیے تیار کی گئی ہے۔";
-  const line2 = "کل قابل ادا رقم: PKR 45,000 — تاریخ: 25 دسمبر 2026";
-  const line3 = "اصلی فونٹ اور دائیں سے بائیں ترتیب محفوظ رہتی ہے۔";
 
   const drawRightAligned = (text, y, size, font, color) => {
     const w = font.widthOfTextAtSize(text, size);
     page.drawText(text, { x: Math.max(48, 548 - w), y, size, font, color });
   };
 
-  drawRightAligned(titleUrdu, 684, 20, arabicBold, rgb(0.08, 0.08, 0.1));
+  drawRightAligned("تجارتی رسید اور ادائیگی کی تفصیلات", 684, 20, arabicBold, rgb(0.08, 0.08, 0.1));
   page.drawLine({ start: { x: 48, y: 668 }, end: { x: 548, y: 668 }, thickness: 1, color: rgb(0.84, 0.85, 0.87) });
-  drawRightAligned(line1, 634, 14, arabicFont, rgb(0.14, 0.15, 0.18));
-  drawRightAligned(line2, 600, 14, arabicBold, rgb(0.82, 0.22, 0.15));
-  drawRightAligned(line3, 566, 14, arabicFont, rgb(0.14, 0.15, 0.18));
+  drawRightAligned("یہ دستاویز مکمل طور پر آف لائن ترمیم کے لیے تیار کی گئی ہے۔", 634, 14, arabicFont, rgb(0.14, 0.15, 0.18));
+  // Draw mixed currency/date line cleanly using Latin font for ASCII & Arabic font for Urdu
+  page.drawText("PKR 45,000  |  25 Dec 2026", { x: 48, y: 600, size: 13.5, font: latinBold, color: rgb(0.82, 0.22, 0.15) });
+  drawRightAligned("کل قابل ادا رقم اور ادائیگی کی تاریخ:", 600, 14, arabicBold, rgb(0.82, 0.22, 0.15));
+  drawRightAligned("اصلی فونٹ اور دائیں سے بائیں ترتیب محفوظ رہتی ہے۔", 566, 14, arabicFont, rgb(0.14, 0.15, 0.18));
 
   page.drawRectangle({ x: 48, y: 430, width: 500, height: 96, color: rgb(0.96, 0.96, 0.94), borderColor: rgb(0.84, 0.84, 0.82), borderWidth: 1 });
   drawRightAligned("گاہک کا نام: حشیر ساجد — لاہور، پاکستان", 494, 13, arabicFont, rgb(0.12, 0.12, 0.14));
-  drawRightAligned("رسید نمبر: INV-UR-2026-09", 460, 12.5, arabicFont, rgb(0.3, 0.32, 0.36));
+  page.drawText("INV-UR-2026-09", { x: 66, y: 460, size: 12, font: latinBold, color: rgb(0.3, 0.32, 0.36) });
+  drawRightAligned("رسید نمبر:", 460, 13, arabicFont, rgb(0.3, 0.32, 0.36));
 
   return doc.save();
 }
 
 /**
- * 7. Arabic RTL document (connected script + diacritics + English inline words)
+ * 7. Arabic RTL document (connected script + diacritics + clean English runs)
  */
 async function generateArabicRtl() {
   const doc = await PDFDocument.create();
@@ -385,10 +384,11 @@ async function generateArabicRtl() {
   const arabicFont = await doc.embedFont(readFont("arabicRegular"), { subset: false });
   const arabicBold = await doc.embedFont(readFont("arabicBold"), { subset: false });
   const latin = await doc.embedFont(readFont("sansRegular"), { subset: false });
+  const latinBold = await doc.embedFont(readFont("sansBold"), { subset: false });
 
   const page = doc.addPage([595, 842]);
   page.drawText("PDFJutsu — Arabic RTL + Diacritics + BiDi Fixture", {
-    x: 48, y: 786, size: 11, font: latin, color: rgb(0.35, 0.38, 0.42),
+    x: 48, y: 786, size: 11, font: latinBold, color: rgb(0.35, 0.38, 0.42),
   });
 
   const drawRightAligned = (text, y, size, font, color) => {
@@ -396,9 +396,10 @@ async function generateArabicRtl() {
     page.drawText(text, { x: Math.max(48, 548 - w), y, size, font, color });
   };
 
-  drawRightAligned("مُحَرِّرُ مَلَفَّاتِ PDF بِدُونِ تَغْيِيرِ الخَطِّ", 726, 20, arabicBold, rgb(0.08, 0.08, 0.1));
-  drawRightAligned("يَدْعَمُ بَرْنَامَجُ PDFJutsu النُّصُوصَ العَرَبِيَّةَ وَالمُعَالَجَةَ المَحَلِّيَّةَ بِالكَامِلِ.", 680, 14, arabicFont, rgb(0.12, 0.14, 0.18));
-  drawRightAligned("المعيار القياسي: ISO-32000-2 — الإصدار 2026 بدون رفع للملفات.", 646, 14, arabicFont, rgb(0.12, 0.14, 0.18));
+  drawRightAligned("مُحَرِّرُ المَلَفَّاتِ بِدُونِ تَغْيِيرِ الخَطِّ", 726, 20, arabicBold, rgb(0.08, 0.08, 0.1));
+  drawRightAligned("يَدْعَمُ البَرْنَامَجُ النُّصُوصَ العَرَبِيَّةَ وَالمُعَالَجَةَ المَحَلِّيَّةَ بِالكَامِلِ.", 680, 14, arabicFont, rgb(0.12, 0.14, 0.18));
+  page.drawText("ISO-32000-2 / 2026", { x: 48, y: 646, size: 12.5, font: latin, color: rgb(0.25, 0.28, 0.32) });
+  drawRightAligned("المِعْيَارُ القِيَاسِيُّ بِدُونِ رَفْعٍ لِلمَلَفَّاتِ:", 646, 14, arabicFont, rgb(0.12, 0.14, 0.18));
   drawRightAligned("لا تَتَفَكَّكُ الحُرُوفُ وَلا يَنْعَكِسُ اتِّجَاهُ الكَلِمَاتِ عِنْدَ الحِفْظِ.", 612, 14, arabicBold, rgb(0.09, 0.44, 0.28));
 
   return doc.save();

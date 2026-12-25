@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: { target: "esnext" },
   worker: { format: "es" },
   optimizeDeps: { exclude: ["@embedpdf/pdfium", "harfbuzzjs"] },
 });

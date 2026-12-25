@@ -17,6 +17,7 @@
     "verify:all": "node scripts/verify-zero-ci.mjs && node scripts/verify-licenses.mjs && pnpm -r typecheck && pnpm -r build && pnpm test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.52.0",
     "@types/node": "^22.15.0",
     "typescript": "^5.8.3",
     "vitest": "^3.1.2"

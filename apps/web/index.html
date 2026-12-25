@@ -4,7 +4,90 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var s = localStorage.getItem("pdfjutsu-color-scheme");
+        if (s === "light" || s === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = s;
+          document.documentElement.setAttribute("data-theme", s);
+        }
+      } catch (e) {}
+    </script>
     <title>PDFJutsu — Free Offline PDF Editor (Keep Same Font &amp; Layout)</title>
+    <meta
+      name="description"
+      content="Edit existing PDF text in place while keeping original fonts, kerning, layout, and Urdu/Arabic RTL script intact. Free &amp; 100% offline with zero cloud uploads."
+    />
+    <link rel="canonical" href="https://pdfjutsu.com/" />
+    <link rel="icon" type="image/svg+xml" href="/brand/pdfjutsu-icon-dark.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PDFJutsu" />
+    <meta property="og:title" content="PDFJutsu — Free Offline PDF Editor (Keep Same Font &amp; Layout)" />
+    <meta
+      property="og:description"
+      content="Edit PDF without changing font or format — free &amp; 100% offline on Web, Extension, and Desktop."
+    />
+    <meta property="og:url" content="https://pdfjutsu.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="PDFJutsu — Free Offline PDF Editor (Keep Same Font &amp; Layout)" />
+    <meta
+      name="twitter:description"
+      content="Edit PDF text in place without swapping fonts or uploading files to the cloud."
+    />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "SoftwareApplication",
+            "name": "PDFJutsu",
+            "applicationCategory": "ProductivityApplication",
+            "operatingSystem": "Web, Windows, macOS, Linux, Chrome, Edge, Firefox",
+            "softwareVersion": "0.1.0",
+            "url": "https://pdfjutsu.com/",
+            "description": "Free, 100% offline, on-device Same-Font PDF Editor preserving embedded fonts, layout, and Urdu/Arabic RTL script.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "name": "PDFJutsu Web Studio",
+            "url": "https://pdfjutsu.com/app",
+            "applicationCategory": "ProductivityApplication",
+            "browserRequirements": "Requires WebAssembly",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "Does PDFJutsu upload my PDF files to a cloud server?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Never. PDFJutsu executes PDFium WebAssembly and HarfBuzz WebAssembly directly inside your browser, extension, or desktop app with zero cloud uploads."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why does the font change when I edit a PDF in other editors?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Most PDFs embed only a subset of glyphs originally used in the file. When you type a missing character, other editors silently substitute Arial or Helvetica. PDFJutsu inspects embedded glyph coverage first and follows a transparent 5-tier font order."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

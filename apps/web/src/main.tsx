@@ -1,7 +1,13 @@
+import React from "react";
 import { createRoot } from "react-dom/client";
-import { BRAND_META } from "@pdfjutsu/shared";
+import "./styles/site.css";
+import { App } from "./App.js";
 
 const rootEl = document.getElementById("root");
 if (rootEl) {
-  createRoot(rootEl).render(<main>{BRAND_META.name}</main>);
+  createRoot(rootEl).render(
+    <React.StrictMode>
+      <App />
+    </React.StrictMode>,
+  );
 }
