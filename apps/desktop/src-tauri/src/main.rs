@@ -1,17 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    // Linux X11 + Wayland WebKitGTK hardening (lesson from SOPRecorder):
-    // Avoid WebKitGTK DMABUF compositing glitches on mixed Wayland/Nvidia drivers.
-    #[cfg(target_os = "linux")]
-    {
-        if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-            // SAFETY: executed single-threaded at process startup before initializing GTK/Tauri.
-            unsafe {
-                std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
-            }
-        }
-    }
-
+    // Allow native GPU hardware compositing by default for smooth 60fps PDF scrolling/zooming.
+    // Users on legacy Linux GPU drivers can opt into `WEBKIT_DISABLE_DMABUF_RENDERER=1` via env.
     pdfjutsu_desktop_lib::run();
 }

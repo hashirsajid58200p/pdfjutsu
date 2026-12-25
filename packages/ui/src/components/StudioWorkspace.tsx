@@ -91,6 +91,135 @@ const DEFAULT_FALLBACK_META: Record<
   urdu: { name: "Noto Nastaliq Urdu", family: "Noto Nastaliq Urdu", weight: 400 },
 };
 
+function getBackingScale(displayScale: number): number {
+  const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+  const factor = Math.min(Math.max(dpr, 1.75), 2.5);
+  return Number((displayScale * factor).toFixed(2));
+}
+
+interface InlineTextEditorProps {
+  selectedObj: EditableTextObject;
+  pageHeightPt: number;
+  displayWidth: number;
+  displayHeight: number;
+  scale: number;
+  userFonts: Array<{ name: string; family: string }>;
+  selectedUserFont: string;
+  onSelectUserFont: (name: string) => void;
+  onUploadFontClick: () => void;
+  onCancel: () => void;
+  onApply: (newText: string) => void;
+}
+
+const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
+  selectedObj,
+  pageHeightPt,
+  displayWidth,
+  displayHeight,
+  scale,
+  userFonts,
+  selectedUserFont,
+  onSelectUserFont,
+  onUploadFontClick,
+  onCancel,
+  onApply,
+}) => {
+  const [draftText, setDraftText] = useState(selectedObj.text);
+
+  useEffect(() => {
+    setDraftText(selectedObj.text);
+  }, [selectedObj]);
+
+  const activeDraftIsRtl = containsRtl(draftText);
+
+  return (
+    <div
+      className="pj-inline-editor"
+      data-testid="inline-text-editor"
+      style={{
+        left: Math.max(8, Math.min(displayWidth - 300, selectedObj.bounds.left * scale)),
+        top: Math.min(
+          displayHeight - 140,
+          (pageHeightPt - selectedObj.bounds.bottom) * scale + 8,
+        ),
+      }}
+    >
+      <FontBadge
+        fontName={selectedObj.fontFamily || selectedObj.fontName}
+        fontSizePt={selectedObj.fontSize}
+        isEmbedded={selectedObj.isEmbedded}
+        isSubset={selectedObj.isSubset}
+        onUploadFontClick={onUploadFontClick}
+      />
+
+      <input
+        type="text"
+        autoFocus
+        dir={activeDraftIsRtl || selectedObj.isRtl ? "rtl" : "ltr"}
+        className="pj-inline-input"
+        data-testid="inline-text-input"
+        value={draftText}
+        onChange={(e) => setDraftText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            onApply(draftText);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+      />
+
+      {userFonts.length > 0 && (
+        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.75rem" }}>
+          <span style={{ color: "var(--text-muted)" }}>Tier 5 override:</span>
+          <select
+            value={selectedUserFont}
+            onChange={(e) => onSelectUserFont(e.target.value)}
+            style={{
+              flex: 1,
+              minHeight: 28,
+              borderRadius: 4,
+              border: "1px solid var(--border-strong)",
+              background: "var(--bg-canvas)",
+              color: "var(--text-primary)",
+              fontSize: "0.75rem",
+            }}
+          >
+            <option value="">Auto (Honest 5-Tier Order)</option>
+            {userFonts.map((uf) => (
+              <option key={uf.name} value={uf.name}>
+                {uf.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+          {activeDraftIsRtl || selectedObj.isRtl ? "RTL HarfBuzz · Enter to apply" : "Enter to apply · Esc to cancel"}
+        </span>
+        <div style={{ display: "flex", gap: 6 }}>
+          <button type="button" className="pj-btn" onClick={onCancel}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="pj-btn pj-btn-primary"
+            data-testid="apply-edit-btn"
+            onClick={() => onApply(draftText)}
+          >
+            <Check size={14} aria-hidden="true" />
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   fileAdapter,
   fontAdapter,
@@ -126,7 +255,6 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [scale, setScale] = useState(1.25);
 
   const [selectedObj, setSelectedObj] = useState<EditableTextObject | null>(null);
-  const [draftText, setDraftText] = useState("");
   const [lastFontReport, setLastFontReport] = useState<FontMatchReport | null>(null);
   const [selectedUserFont, setSelectedUserFont] = useState<string>("");
   const [userFonts, setUserFonts] = useState<Array<{ name: string; family: string }>>([]);
@@ -210,7 +338,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       const engine = engineRef.current;
       if (!engine) return;
       const pInfo = engine.inspectPage(targetPage);
-      const bmp = engine.renderPage(targetPage, targetScale, { captureBaseline });
+      const renderScale = getBackingScale(targetScale);
+      const bmp = engine.renderPage(targetPage, renderScale, { captureBaseline });
       setPageInfo(pInfo);
       setBitmap(bmp);
       setCanUndo(engine.canUndo());
@@ -219,15 +348,19 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     [],
   );
 
-  // Paint rendered RGBA bitmap into the visible <canvas>
+  // Paint rendered HiDPI RGBA bitmap into the visible <canvas> without double-copying
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !bitmap) return;
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
-    const img = new ImageData(new Uint8ClampedArray(bitmap.rgba), bitmap.width, bitmap.height);
+    const img = new ImageData(
+      new Uint8ClampedArray(bitmap.rgba.buffer as ArrayBuffer, bitmap.rgba.byteOffset, bitmap.rgba.byteLength),
+      bitmap.width,
+      bitmap.height,
+    );
     ctx.putImageData(img, 0, 0);
   }, [bitmap]);
 
@@ -246,10 +379,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         setDocPath(filePath);
         setPageIndex(0);
         refreshPageView(0, scale, true);
-        // Save local crash-safe draft snapshot immediately
-        await storage.saveDraft("latest", bytes, { fileName, pageCount: summary.pageCount }).catch(() => {});
-        const drafts = await storage.listDrafts().catch(() => []);
-        setSavedDrafts(drafts);
+        // Save local crash-safe draft snapshot asynchronously so UI stays instant
+        window.setTimeout(() => {
+          void storage
+            .saveDraft("latest", bytes, { fileName, pageCount: summary.pageCount })
+            .then(() => storage.listDrafts())
+            .then((drafts) => setSavedDrafts(drafts))
+            .catch(() => {});
+        }, 50);
         notify(`Opened ${fileName} (${summary.pageCount} page${summary.pageCount === 1 ? "" : "s"}) — 100% offline`);
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Could not open PDF file.");
@@ -278,27 +415,30 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     fileInputRef.current?.click();
   }, [fileAdapter, openPdfBytes]);
 
-  const handleApplyEdit = useCallback(async () => {
+  const handleApplyEdit = useCallback(async (nextText: string) => {
     const engine = engineRef.current;
     if (!engine || !selectedObj || !docInfo) return;
-    if (draftText === selectedObj.text && !selectedUserFont) {
+    if (nextText === selectedObj.text && !selectedUserFont) {
       setSelectedObj(null);
       return;
     }
     setBusyLabel("Applying in-place edit...");
     setErrorMsg(null);
     try {
-      const res = await engine.editText(pageIndex, selectedObj.id, draftText, {
+      const renderScale = getBackingScale(scale);
+      const res = await engine.editText(pageIndex, selectedObj.id, nextText, {
         preferredUserFontName: selectedUserFont || undefined,
-        baselineScale: scale,
+        baselineScale: renderScale,
       });
       setLastFontReport(res.fontReport);
       setSelectedObj(null);
       refreshPageView(pageIndex, scale);
-      const diff = engine.computePageDiff(pageIndex, scale);
-      setDiffReport(diff);
       const saved = engine.saveDocument();
-      await storage.saveDraft("latest", saved, { fileName: docInfo.fileName, pageCount: docInfo.pageCount }).catch(() => {});
+      window.setTimeout(() => {
+        void storage
+          .saveDraft("latest", saved, { fileName: docInfo.fileName, pageCount: docInfo.pageCount })
+          .catch(() => {});
+      }, 50);
       notify(
         res.fontReport.tier === 1
           ? `Edited with original embedded font (${res.fontReport.originalNormalizedFamily})`
@@ -309,7 +449,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     } finally {
       setBusyLabel(null);
     }
-  }, [docInfo, draftText, notify, pageIndex, refreshPageView, scale, selectedObj, selectedUserFont, storage]);
+  }, [docInfo, notify, pageIndex, refreshPageView, scale, selectedObj, selectedUserFont, storage]);
 
   const performSave = useCallback(
     async (forceCopy: boolean) => {
@@ -340,7 +480,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           URL.revokeObjectURL(url);
           notify(`Downloaded ${suggestedName} — zero cloud upload`);
         }
-        const diff = engine.computePageDiff(pageIndex, scale);
+        const diff = engine.computePageDiff(pageIndex, getBackingScale(scale));
         setDiffReport(diff);
         setShowDiff(true);
       } catch (err) {
@@ -502,7 +642,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         disabled: !docInfo,
         onSelect: () => {
           if (engineRef.current && docInfo) {
-            setDiffReport(engineRef.current.computePageDiff(pageIndex, scale));
+            setDiffReport(engineRef.current.computePageDiff(pageIndex, getBackingScale(scale)));
           }
           setShowDiff((v) => !v);
         },
@@ -537,7 +677,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   );
 
   const resolvedTheme = getResolvedTheme(themePref);
-  const activeDraftIsRtl = containsRtl(draftText);
+  const displayWidth = pageInfo ? Math.round(pageInfo.widthPt * scale) : bitmap?.width ?? 720;
+  const displayHeight = pageInfo ? Math.round(pageInfo.heightPt * scale) : bitmap?.height ?? 920;
 
   return (
     <div className="pj-studio" data-testid="pdfjutsu-studio">
@@ -688,7 +829,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 aria-pressed={showDiff}
                 onClick={() => {
                   if (engineRef.current) {
-                    setDiffReport(engineRef.current.computePageDiff(pageIndex, scale));
+                    setDiffReport(engineRef.current.computePageDiff(pageIndex, getBackingScale(scale)));
                   }
                   setShowDiff((v) => !v);
                 }}
@@ -1014,7 +1155,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </div>
           ) : showDiff ? (
             <BeforeAfterDiff
-              before={engineRef.current?.getBaselineBitmap(pageIndex, scale) ?? null}
+              before={engineRef.current?.getBaselineBitmap(pageIndex, getBackingScale(scale)) ?? null}
               after={bitmap}
               diffReport={diffReport}
               onClose={() => setShowDiff(false)}
@@ -1023,7 +1164,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <>
               {/* Active Font Honesty Strip above the sheet */}
               {lastFontReport && (
-                <div style={{ width: "100%", maxWidth: bitmap?.width ?? 720, marginBottom: 12 }}>
+                <div style={{ width: "100%", maxWidth: displayWidth, marginBottom: 12 }}>
                   <FontBadge
                     fontName={lastFontReport.originalFontName}
                     fontSizePt={selectedObj?.fontSize ?? 12}
@@ -1035,16 +1176,16 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 </div>
               )}
 
-              {/* Rendered PDF Page Canvas + Click-to-Edit Text Hotspots */}
+              {/* Rendered HiDPI PDF Page Canvas + Click-to-Edit Text Hotspots */}
               {bitmap && pageInfo && (
                 <div
                   className="pj-sheet-stage"
-                  style={{ width: bitmap.width, height: bitmap.height }}
+                  style={{ width: displayWidth, height: displayHeight }}
                   data-testid="pdf-sheet-stage"
                 >
                   <canvas
                     ref={canvasRef}
-                    style={{ display: "block", width: bitmap.width, height: bitmap.height }}
+                    style={{ display: "block", width: displayWidth, height: displayHeight }}
                   />
 
                   {/* Interactive In-Place Text Object Overlays */}
@@ -1064,100 +1205,26 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         aria-label={`Edit text: ${obj.text}`}
                         title={`${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`}
                         style={{ left: left - 2, top: top - 2, width: width + 4, height: height + 4 }}
-                        onClick={() => {
-                          setSelectedObj(obj);
-                          setDraftText(obj.text);
-                        }}
+                        onClick={() => setSelectedObj(obj)}
                       />
                     );
                   })}
 
-                  {/* Contextual In-Place Editor Popover */}
+                  {/* Contextual In-Place Editor Popover (memoized isolated state -> zero typing lag!) */}
                   {selectedObj && (
-                    <div
-                      className="pj-inline-editor"
-                      data-testid="inline-text-editor"
-                      style={{
-                        left: Math.max(8, Math.min(bitmap.width - 300, selectedObj.bounds.left * scale)),
-                        top: Math.min(
-                          bitmap.height - 140,
-                          (pageInfo.heightPt - selectedObj.bounds.bottom) * scale + 8,
-                        ),
-                      }}
-                    >
-                      <FontBadge
-                        fontName={selectedObj.fontFamily || selectedObj.fontName}
-                        fontSizePt={selectedObj.fontSize}
-                        isEmbedded={selectedObj.isEmbedded}
-                        isSubset={selectedObj.isSubset}
-                        onUploadFontClick={() => fontInputRef.current?.click()}
-                      />
-
-                      <input
-                        type="text"
-                        autoFocus
-                        dir={activeDraftIsRtl || selectedObj.isRtl ? "rtl" : "ltr"}
-                        className="pj-inline-input"
-                        data-testid="inline-text-input"
-                        value={draftText}
-                        onChange={(e) => setDraftText(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            void handleApplyEdit();
-                          } else if (e.key === "Escape") {
-                            e.preventDefault();
-                            setSelectedObj(null);
-                          }
-                        }}
-                      />
-
-                      {userFonts.length > 0 && (
-                        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.75rem" }}>
-                          <span style={{ color: "var(--text-muted)" }}>Tier 5 override:</span>
-                          <select
-                            value={selectedUserFont}
-                            onChange={(e) => setSelectedUserFont(e.target.value)}
-                            style={{
-                              flex: 1,
-                              minHeight: 28,
-                              borderRadius: 4,
-                              border: "1px solid var(--border-strong)",
-                              background: "var(--bg-canvas)",
-                              color: "var(--text-primary)",
-                              fontSize: "0.75rem",
-                            }}
-                          >
-                            <option value="">Auto (Honest 5-Tier Order)</option>
-                            {userFonts.map((uf) => (
-                              <option key={uf.name} value={uf.name}>
-                                {uf.name}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                          {activeDraftIsRtl || selectedObj.isRtl ? "RTL HarfBuzz · Enter to apply" : "Enter to apply · Esc to cancel"}
-                        </span>
-                        <div style={{ display: "flex", gap: 6 }}>
-                          <button type="button" className="pj-btn" onClick={() => setSelectedObj(null)}>
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            className="pj-btn pj-btn-primary"
-                            data-testid="apply-edit-btn"
-                            onClick={() => void handleApplyEdit()}
-                          >
-                            <Check size={14} aria-hidden="true" />
-                            Apply
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                    <InlineTextEditor
+                      selectedObj={selectedObj}
+                      pageHeightPt={pageInfo.heightPt}
+                      displayWidth={displayWidth}
+                      displayHeight={displayHeight}
+                      scale={scale}
+                      userFonts={userFonts}
+                      selectedUserFont={selectedUserFont}
+                      onSelectUserFont={setSelectedUserFont}
+                      onUploadFontClick={() => fontInputRef.current?.click()}
+                      onCancel={() => setSelectedObj(null)}
+                      onApply={(nextText) => void handleApplyEdit(nextText)}
+                    />
                   )}
                 </div>
               )}
