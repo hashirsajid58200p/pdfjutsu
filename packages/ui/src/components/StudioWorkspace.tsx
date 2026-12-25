@@ -1,0 +1,1332 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Command,
+  Download,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Layers,
+  Lock,
+  Moon,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  Redo2,
+  RotateCw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  Type,
+  Undo2,
+  Upload,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
+import {
+  LocalDraftStorageAdapter,
+  PdfJutsuEngine,
+  containsRtl,
+  proposeSafeCopyFilename,
+} from "@pdfjutsu/engine";
+import type {
+  DocumentInspection,
+  EditableTextObject,
+  FileAdapter,
+  FontAdapter,
+  FontMatchReport,
+  PageInspection,
+  PixelDiffReport,
+  RenderedPageBitmap,
+  StorageAdapter,
+} from "@pdfjutsu/shared";
+import { BeforeAfterDiff } from "./BeforeAfterDiff.js";
+import { CommandPalette, type CommandItem } from "./CommandPalette.js";
+import { FontBadge } from "./FontBadge.js";
+import {
+  applyThemePreference,
+  getResolvedTheme,
+  readStoredTheme,
+  toggleNextTheme,
+  type ThemePreference,
+} from "../theme.js";
+
+export interface SampleDocumentDef {
+  id: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+  fileName: string;
+  loadBytes: () => Promise<Uint8Array>;
+}
+
+export interface StudioWorkspaceProps {
+  fileAdapter?: FileAdapter;
+  fontAdapter?: FontAdapter;
+  storageAdapter?: StorageAdapter;
+  wasmBinary?: ArrayBuffer;
+  samples?: SampleDocumentDef[];
+  /** Optional map of fallback font URLs (e.g. '/fonts/LiberationSans-Regular.ttf') loaded offline from local origin/bundle */
+  fallbackFontUrls?: Partial<Record<"sans" | "sans-bold" | "serif" | "serif-bold" | "mono" | "arabic" | "urdu", string>>;
+  /** Optional initial PDF bytes to open immediately (e.g. opened from desktop file association or extension tab) */
+  initialDocument?: { fileName: string; bytes: Uint8Array; filePath?: string } | null;
+  onBackHome?: () => void;
+  platformLabel?: string;
+}
+
+const DEFAULT_FALLBACK_META: Record<
+  "sans" | "sans-bold" | "serif" | "serif-bold" | "mono" | "arabic" | "urdu",
+  { name: string; family: string; weight: number }
+> = {
+  sans: { name: "Liberation Sans", family: "Liberation Sans", weight: 400 },
+  "sans-bold": { name: "Liberation Sans Bold", family: "Liberation Sans", weight: 700 },
+  serif: { name: "Liberation Serif", family: "Liberation Serif", weight: 400 },
+  "serif-bold": { name: "Liberation Serif Bold", family: "Liberation Serif", weight: 700 },
+  mono: { name: "Liberation Mono", family: "Liberation Mono", weight: 400 },
+  arabic: { name: "Noto Naskh Arabic", family: "Noto Naskh Arabic", weight: 400 },
+  urdu: { name: "Noto Nastaliq Urdu", family: "Noto Nastaliq Urdu", weight: 400 },
+};
+
+export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
+  fileAdapter,
+  fontAdapter,
+  storageAdapter,
+  wasmBinary,
+  samples = [],
+  fallbackFontUrls,
+  initialDocument,
+  onBackHome,
+  platformLabel = "Web Studio",
+}) => {
+  const storage = useMemo(() => storageAdapter ?? new LocalDraftStorageAdapter(), [storageAdapter]);
+  const engineRef = useRef<PdfJutsuEngine | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mergeInputRef = useRef<HTMLInputElement | null>(null);
+  const fontInputRef = useRef<HTMLInputElement | null>(null);
+  const signedDialogRef = useRef<HTMLDialogElement | null>(null);
+
+  const [themePref, setThemePref] = useState<ThemePreference>(() =>
+    typeof window !== "undefined" ? readStoredTheme() : "system",
+  );
+  const [engineReady, setEngineReady] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string | null>("Initializing local PDFium WASM engine...");
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
+
+  const [docInfo, setDocInfo] = useState<DocumentInspection | null>(null);
+  const [docPath, setDocPath] = useState<string | undefined>(undefined);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [pageInfo, setPageInfo] = useState<PageInspection | null>(null);
+  const [bitmap, setBitmap] = useState<RenderedPageBitmap | null>(null);
+  const [scale, setScale] = useState(1.25);
+
+  const [selectedObj, setSelectedObj] = useState<EditableTextObject | null>(null);
+  const [draftText, setDraftText] = useState("");
+  const [lastFontReport, setLastFontReport] = useState<FontMatchReport | null>(null);
+  const [selectedUserFont, setSelectedUserFont] = useState<string>("");
+  const [userFonts, setUserFonts] = useState<Array<{ name: string; family: string }>>([]);
+
+  const [showRail, setShowRail] = useState(false);
+  const [showInspector, setShowInspector] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
+  const [diffReport, setDiffReport] = useState<PixelDiffReport | null>(null);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+  const [savedDrafts, setSavedDrafts] = useState<Array<{ docId: string; meta: Record<string, unknown> }>>([]);
+
+  const notify = useCallback((msg: string) => {
+    setStatusToast(msg);
+    window.setTimeout(() => {
+      setStatusToast((cur) => (cur === msg ? null : cur));
+    }, 3600);
+  }, []);
+
+  // Initialize theme + engine + bundled offline Tier 4 fallback fonts
+  useEffect(() => {
+    applyThemePreference(themePref);
+  }, [themePref]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const engine = new PdfJutsuEngine({ wasmBinary, fontAdapter, storageAdapter: storage });
+    engineRef.current = engine;
+
+    (async () => {
+      try {
+        await engine.init();
+        if (fallbackFontUrls) {
+          await Promise.all(
+            Object.entries(fallbackFontUrls).map(async ([key, url]) => {
+              if (!url) return;
+              try {
+                const res = await fetch(url);
+                if (!res.ok) return;
+                const buf = new Uint8Array(await res.arrayBuffer());
+                const meta = DEFAULT_FALLBACK_META[key as keyof typeof DEFAULT_FALLBACK_META];
+                if (meta && buf.byteLength > 0) {
+                  engine.registerFallbackFont(key, {
+                    name: meta.name,
+                    family: meta.family,
+                    weight: meta.weight,
+                    italic: false,
+                    bytes: buf,
+                  });
+                }
+              } catch {
+                // Skip optional missing fallback font cleanly
+              }
+            }),
+          );
+        }
+        const drafts = await storage.listDrafts().catch(() => []);
+        if (!cancelled) {
+          setSavedDrafts(drafts);
+          setEngineReady(true);
+          setBusyLabel(null);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setErrorMsg(err instanceof Error ? err.message : "Failed to initialize PDFium WASM engine.");
+          setBusyLabel(null);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      engine.closeDocument();
+    };
+  }, [wasmBinary, fontAdapter, storage, fallbackFontUrls]);
+
+  const refreshPageView = useCallback(
+    (targetPage: number, targetScale: number, captureBaseline = false) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const pInfo = engine.inspectPage(targetPage);
+      const bmp = engine.renderPage(targetPage, targetScale, { captureBaseline });
+      setPageInfo(pInfo);
+      setBitmap(bmp);
+      setCanUndo(engine.canUndo());
+      setCanRedo(engine.canRedo());
+    },
+    [],
+  );
+
+  // Paint rendered RGBA bitmap into the visible <canvas>
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !bitmap) return;
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const img = new ImageData(new Uint8ClampedArray(bitmap.rgba), bitmap.width, bitmap.height);
+    ctx.putImageData(img, 0, 0);
+  }, [bitmap]);
+
+  const openPdfBytes = useCallback(
+    async (bytes: Uint8Array, fileName: string, filePath?: string) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      setErrorMsg(null);
+      setBusyLabel(`Opening ${fileName}...`);
+      setSelectedObj(null);
+      setLastFontReport(null);
+      setShowDiff(false);
+      try {
+        const summary = await engine.openDocument(bytes, fileName);
+        setDocInfo(summary);
+        setDocPath(filePath);
+        setPageIndex(0);
+        refreshPageView(0, scale, true);
+        // Save local crash-safe draft snapshot immediately
+        await storage.saveDraft("latest", bytes, { fileName, pageCount: summary.pageCount }).catch(() => {});
+        const drafts = await storage.listDrafts().catch(() => []);
+        setSavedDrafts(drafts);
+        notify(`Opened ${fileName} (${summary.pageCount} page${summary.pageCount === 1 ? "" : "s"}) — 100% offline`);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not open PDF file.");
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [notify, refreshPageView, scale, storage],
+  );
+
+  // Open initial document automatically when provided by host (e.g. Desktop file association / Extension tab)
+  useEffect(() => {
+    if (engineReady && initialDocument && !docInfo) {
+      void openPdfBytes(initialDocument.bytes, initialDocument.fileName, initialDocument.filePath);
+    }
+  }, [engineReady, initialDocument, docInfo, openPdfBytes]);
+
+  const handleOpenPicker = useCallback(async () => {
+    if (fileAdapter) {
+      const picked = await fileAdapter.pickOpenPdf();
+      if (picked) {
+        await openPdfBytes(picked.bytes, picked.name, picked.path);
+      }
+      return;
+    }
+    fileInputRef.current?.click();
+  }, [fileAdapter, openPdfBytes]);
+
+  const handleApplyEdit = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine || !selectedObj || !docInfo) return;
+    if (draftText === selectedObj.text && !selectedUserFont) {
+      setSelectedObj(null);
+      return;
+    }
+    setBusyLabel("Applying in-place edit...");
+    setErrorMsg(null);
+    try {
+      const res = await engine.editText(pageIndex, selectedObj.id, draftText, {
+        preferredUserFontName: selectedUserFont || undefined,
+        baselineScale: scale,
+      });
+      setLastFontReport(res.fontReport);
+      setSelectedObj(null);
+      refreshPageView(pageIndex, scale);
+      const diff = engine.computePageDiff(pageIndex, scale);
+      setDiffReport(diff);
+      const saved = engine.saveDocument();
+      await storage.saveDraft("latest", saved, { fileName: docInfo.fileName, pageCount: docInfo.pageCount }).catch(() => {});
+      notify(
+        res.fontReport.tier === 1
+          ? `Edited with original embedded font (${res.fontReport.originalNormalizedFamily})`
+          : `Edited via Tier ${res.fontReport.tier} (${res.fontReport.resolvedFontName})`,
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Edit failed.");
+    } finally {
+      setBusyLabel(null);
+    }
+  }, [docInfo, draftText, notify, pageIndex, refreshPageView, scale, selectedObj, selectedUserFont, storage]);
+
+  const performSave = useCallback(
+    async (forceCopy: boolean) => {
+      const engine = engineRef.current;
+      if (!engine || !docInfo) return;
+      setBusyLabel("Saving PDF locally...");
+      try {
+        const bytes = engine.saveDocument();
+        const suggestedName = forceCopy
+          ? proposeSafeCopyFilename(docInfo.fileName)
+          : docInfo.fileName;
+
+        if (fileAdapter) {
+          const out = await fileAdapter.savePdf(bytes, suggestedName, {
+            targetPath: forceCopy ? undefined : docPath,
+            forceCopy,
+          });
+          if (out.saved) {
+            notify(`Saved ${suggestedName} locally`);
+          }
+        } else {
+          const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = suggestedName;
+          a.click();
+          URL.revokeObjectURL(url);
+          notify(`Downloaded ${suggestedName} — zero cloud upload`);
+        }
+        const diff = engine.computePageDiff(pageIndex, scale);
+        setDiffReport(diff);
+        setShowDiff(true);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Save failed.");
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [docInfo, docPath, fileAdapter, notify, pageIndex, scale],
+  );
+
+  const handleSaveClick = useCallback(() => {
+    if (!docInfo) return;
+    if (docInfo.hasDigitalSignature) {
+      signedDialogRef.current?.showModal();
+    } else {
+      void performSave(false);
+    }
+  }, [docInfo, performSave]);
+
+  const handleUndo = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !engine.canUndo()) return;
+    const summary = engine.undo();
+    setDocInfo(summary);
+    const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
+    setPageIndex(nextIdx);
+    setSelectedObj(null);
+    refreshPageView(nextIdx, scale);
+    notify("Undid last change");
+  }, [notify, pageIndex, refreshPageView, scale]);
+
+  const handleRedo = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !engine.canRedo()) return;
+    const summary = engine.redo();
+    setDocInfo(summary);
+    const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
+    setPageIndex(nextIdx);
+    setSelectedObj(null);
+    refreshPageView(nextIdx, scale);
+    notify("Redid change");
+  }, [notify, pageIndex, refreshPageView, scale]);
+
+  const handleRotatePage = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !docInfo) return;
+    const nextRot = engine.rotatePage(pageIndex, 90);
+    refreshPageView(pageIndex, scale);
+    notify(`Rotated page ${pageIndex + 1} to ${nextRot}°`);
+  }, [docInfo, notify, pageIndex, refreshPageView, scale]);
+
+  const handleReorderPage = useCallback(
+    async (fromIdx: number, delta: -1 | 1) => {
+      const engine = engineRef.current;
+      if (!engine || !docInfo) return;
+      const toIdx = fromIdx + delta;
+      if (toIdx < 0 || toIdx >= docInfo.pageCount) return;
+      const order = Array.from({ length: docInfo.pageCount }, (_, i) => i);
+      [order[fromIdx], order[toIdx]] = [order[toIdx]!, order[fromIdx]!];
+      const summary = await engine.reorderPages(order);
+      setDocInfo(summary);
+      setPageIndex(toIdx);
+      refreshPageView(toIdx, scale);
+      notify(`Moved page ${fromIdx + 1} to position ${toIdx + 1}`);
+    },
+    [docInfo, notify, refreshPageView, scale],
+  );
+
+  const handleDeletePage = useCallback(
+    (idx: number) => {
+      const engine = engineRef.current;
+      if (!engine || !docInfo || docInfo.pageCount <= 1) return;
+      const summary = engine.deletePage(idx);
+      setDocInfo(summary);
+      const nextIdx = Math.min(idx, summary.pageCount - 1);
+      setPageIndex(nextIdx);
+      refreshPageView(nextIdx, scale);
+      notify(`Deleted page ${idx + 1}`);
+    },
+    [docInfo, notify, refreshPageView, scale],
+  );
+
+  const handleAddScannedOverlay = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine || !pageInfo) return;
+    setBusyLabel("Adding overlay text...");
+    try {
+      await engine.addOverlayText(pageIndex, "New text overlay (click to edit)", 72, pageInfo.heightPt - 96, 13);
+      refreshPageView(pageIndex, scale);
+      notify("Added editable text overlay on scanned page");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not add overlay text.");
+    } finally {
+      setBusyLabel(null);
+    }
+  }, [notify, pageIndex, pageInfo, refreshPageView, scale]);
+
+  const handleUploadUserFont = useCallback(
+    async (file: File) => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const cleanName = file.name.replace(/\.(ttf|otf)$/i, "");
+      engine.registerUserFont({
+        name: cleanName,
+        family: cleanName,
+        weight: /bold/i.test(cleanName) ? 700 : 400,
+        italic: /italic|oblique/i.test(cleanName),
+        bytes,
+      });
+      setUserFonts(engine.listUserFonts());
+      setSelectedUserFont(cleanName);
+      notify(`Loaded custom font "${cleanName}" (Tier 5 — local only)`);
+    },
+    [notify],
+  );
+
+  const changeZoom = useCallback(
+    (nextScale: number) => {
+      const clamped = Math.max(0.6, Math.min(2.5, Number(nextScale.toFixed(2))));
+      setScale(clamped);
+      if (docInfo) {
+        refreshPageView(pageIndex, clamped);
+      }
+    },
+    [docInfo, pageIndex, refreshPageView],
+  );
+
+  // Global keyboard shortcuts (Cmd/Ctrl+K, Cmd/Ctrl+Z, Cmd/Ctrl+S, +/-)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (mod && e.key.toLowerCase() === "s" && docInfo) {
+        e.preventDefault();
+        handleSaveClick();
+      } else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey && docInfo && !selectedObj) {
+        e.preventDefault();
+        handleUndo();
+      } else if (mod && e.key.toLowerCase() === "z" && e.shiftKey && docInfo && !selectedObj) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [docInfo, handleRedo, handleSaveClick, handleUndo, selectedObj]);
+
+  const commands: CommandItem[] = useMemo(
+    () => [
+      { id: "open", label: "Open local PDF...", shortcut: "O", onSelect: () => void handleOpenPicker() },
+      { id: "save", label: "Save edited PDF", shortcut: "⌘S", disabled: !docInfo, onSelect: handleSaveClick },
+      {
+        id: "diff",
+        label: showDiff ? "Return to editor canvas" : "Compare Before / After diff",
+        disabled: !docInfo,
+        onSelect: () => {
+          if (engineRef.current && docInfo) {
+            setDiffReport(engineRef.current.computePageDiff(pageIndex, scale));
+          }
+          setShowDiff((v) => !v);
+        },
+      },
+      { id: "undo", label: "Undo last edit", shortcut: "⌘Z", disabled: !canUndo, onSelect: handleUndo },
+      { id: "redo", label: "Redo edit", shortcut: "⌘⇧Z", disabled: !canRedo, onSelect: handleRedo },
+      { id: "rotate", label: "Rotate current page 90°", disabled: !docInfo, onSelect: handleRotatePage },
+      { id: "font", label: "Upload custom .ttf / .otf font (Tier 5)", onSelect: () => fontInputRef.current?.click() },
+      { id: "zoom-in", label: "Zoom in", shortcut: "+", disabled: !docInfo, onSelect: () => changeZoom(scale + 0.25) },
+      { id: "zoom-out", label: "Zoom out", shortcut: "-", disabled: !docInfo, onSelect: () => changeZoom(scale - 0.25) },
+      {
+        id: "theme",
+        label: `Switch to ${getResolvedTheme(themePref) === "dark" ? "Light" : "Dark"} mode`,
+        onSelect: () => setThemePref((cur) => toggleNextTheme(cur)),
+      },
+    ],
+    [
+      canRedo,
+      canUndo,
+      changeZoom,
+      docInfo,
+      handleOpenPicker,
+      handleRedo,
+      handleRotatePage,
+      handleSaveClick,
+      handleUndo,
+      pageIndex,
+      scale,
+      showDiff,
+      themePref,
+    ],
+  );
+
+  const resolvedTheme = getResolvedTheme(themePref);
+  const activeDraftIsRtl = containsRtl(draftText);
+
+  return (
+    <div className="pj-studio" data-testid="pdfjutsu-studio">
+      {/* Hidden native inputs for file open, merge PDF, and custom TTF/OTF font upload */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        style={{ display: "none" }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) {
+            await openPdfBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+          }
+        }}
+      />
+      <input
+        ref={mergeInputRef}
+        type="file"
+        accept="application/pdf,.pdf"
+        style={{ display: "none" }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f && engineRef.current && docInfo) {
+            const summary = await engineRef.current.mergePdf(new Uint8Array(await f.arrayBuffer()));
+            setDocInfo(summary);
+            refreshPageView(pageIndex, scale);
+            notify(`Merged ${f.name} (${summary.pageCount} total pages)`);
+          }
+        }}
+      />
+      <input
+        ref={fontInputRef}
+        type="file"
+        accept=".ttf,.otf,font/ttf,font/otf"
+        style={{ display: "none" }}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) await handleUploadUserFont(f);
+        }}
+      />
+
+      {/* Quiet Precision Top Toolbar */}
+      <header className="pj-topbar">
+        <div className="pj-topbar-group">
+          <button
+            type="button"
+            className="pj-brand-btn"
+            onClick={onBackHome}
+            title={onBackHome ? "Back to pdfjutsu.com" : "PDFJutsu"}
+          >
+            <svg width="22" height="22" viewBox="0 0 512 512" aria-hidden="true">
+              <rect x="24" y="24" width="464" height="464" rx="108" fill="#0B0B0D" />
+              <path d="M144 108H296L368 180V404H144V108Z" fill="#F6F5F0" />
+              <rect x="180" y="220" width="112" height="22" rx="4" fill="#0B0B0D" />
+              <rect x="180" y="264" width="152" height="22" rx="4" fill="#D93829" />
+              <rect x="308" y="328" width="46" height="46" rx="8" fill="#D93829" />
+            </svg>
+            <span>
+              PDF<span style={{ color: "var(--accent)" }}>Jutsu</span>
+            </span>
+          </button>
+
+          {docInfo && (
+            <>
+              <button
+                type="button"
+                className="pj-icon-btn"
+                aria-label="Toggle pages panel"
+                aria-pressed={showRail}
+                onClick={() => setShowRail((v) => !v)}
+              >
+                <PanelLeft size={16} aria-hidden="true" />
+              </button>
+              <span
+                className="pj-mono pj-hide-mobile"
+                style={{
+                  fontSize: "0.78rem",
+                  color: "var(--text-secondary)",
+                  maxWidth: 200,
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+                title={docInfo.fileName}
+              >
+                {docInfo.fileName}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="pj-topbar-group">
+          <button type="button" className="pj-btn" onClick={() => void handleOpenPicker()} disabled={!engineReady}>
+            <FolderOpen size={14} aria-hidden="true" />
+            <span>Open PDF</span>
+          </button>
+
+          {docInfo && (
+            <>
+              <button
+                type="button"
+                className="pj-icon-btn"
+                aria-label="Undo"
+                disabled={!canUndo}
+                onClick={handleUndo}
+                title="Undo (⌘Z)"
+              >
+                <Undo2 size={16} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="pj-icon-btn"
+                aria-label="Redo"
+                disabled={!canRedo}
+                onClick={handleRedo}
+                title="Redo (⌘⇧Z)"
+              >
+                <Redo2 size={16} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className="pj-icon-btn pj-hide-mobile"
+                aria-label="Zoom out"
+                onClick={() => changeZoom(scale - 0.25)}
+              >
+                <ZoomOut size={16} aria-hidden="true" />
+              </button>
+              <span className="pj-mono pj-hide-mobile" style={{ fontSize: "0.76rem", minWidth: 42, textAlign: "center" }}>
+                {Math.round(scale * 100)}%
+              </span>
+              <button
+                type="button"
+                className="pj-icon-btn pj-hide-mobile"
+                aria-label="Zoom in"
+                onClick={() => changeZoom(scale + 0.25)}
+              >
+                <ZoomIn size={16} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                className="pj-btn"
+                aria-pressed={showDiff}
+                onClick={() => {
+                  if (engineRef.current) {
+                    setDiffReport(engineRef.current.computePageDiff(pageIndex, scale));
+                  }
+                  setShowDiff((v) => !v);
+                }}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                <span className="pj-hide-mobile">Before / After</span>
+              </button>
+
+              <button type="button" className="pj-btn pj-btn-primary" onClick={handleSaveClick}>
+                <Download size={14} aria-hidden="true" />
+                <span>Save PDF</span>
+              </button>
+
+              <button
+                type="button"
+                className="pj-icon-btn"
+                aria-label="Toggle document inspector"
+                aria-pressed={showInspector}
+                onClick={() => setShowInspector((v) => !v)}
+              >
+                <PanelRight size={16} aria-hidden="true" />
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            className="pj-icon-btn"
+            aria-label="Open command palette"
+            onClick={() => setCmdOpen(true)}
+            title="Command Palette (⌘K)"
+          >
+            <Command size={15} aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            className="pj-icon-btn"
+            aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={() => setThemePref((cur) => toggleNextTheme(cur))}
+          >
+            {resolvedTheme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Honest Edge-Case Banners */}
+      {docInfo?.hasDigitalSignature && (
+        <div className="pj-banner pj-banner-danger" role="status" data-testid="signed-pdf-banner">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <ShieldAlert size={16} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
+            <strong>Digitally Signed PDF:</strong> Editing invalidates cryptographic signatures. Saving defaults to a separate copy (
+            <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>).
+          </span>
+        </div>
+      )}
+
+      {pageInfo?.isScanned && (
+        <div className="pj-banner pj-banner-warn" role="status" data-testid="scanned-page-banner">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <AlertTriangle size={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            <strong>Scanned image-only page:</strong> No selectable text objects exist on page {pageIndex + 1}. Local OCR is planned for Phase 11+; you can place clean overlay text now.
+          </span>
+          <button type="button" className="pj-btn" onClick={() => void handleAddScannedOverlay()}>
+            <Plus size={14} aria-hidden="true" />
+            Add Overlay Text
+          </button>
+        </div>
+      )}
+
+      {pageInfo?.hasCMapErrors && !pageInfo.isScanned && (
+        <div className="pj-banner pj-banner-warn" role="status">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <AlertTriangle size={15} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            Notice: {pageInfo.cmapErrorCount} glyph(s) on this page use custom ToUnicode/ligature mappings. Untouched lines stay protected when editing.
+          </span>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div className="pj-banner pj-banner-danger" role="alert">
+          <span>{errorMsg}</span>
+          <button type="button" className="pj-btn" onClick={() => setErrorMsg(null)}>
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Main Studio Body */}
+      <div className="pj-workspace-body">
+        {/* Left Collapsible Page Organizer Rail */}
+        {docInfo && showRail && (
+          <aside className="pj-rail" aria-label="Page organizer">
+            <div
+              style={{
+                padding: "10px 12px",
+                borderBottom: "1px solid var(--border-hairline)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)" }}>
+                Pages ({docInfo.pageCount})
+              </strong>
+              <div style={{ display: "flex", gap: 4 }}>
+                <button
+                  type="button"
+                  className="pj-icon-btn"
+                  title="Merge another PDF"
+                  aria-label="Merge another PDF"
+                  onClick={() => mergeInputRef.current?.click()}
+                >
+                  <FilePlus2 size={15} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="pj-icon-btn"
+                  title="Rotate current page 90°"
+                  aria-label="Rotate current page 90°"
+                  onClick={handleRotatePage}
+                >
+                  <RotateCw size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              {Array.from({ length: docInfo.pageCount }, (_, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    border: idx === pageIndex ? "1.5px solid var(--accent)" : "1px solid var(--border-hairline)",
+                    borderRadius: "var(--radius-sm)",
+                    padding: "8px 10px",
+                    background: idx === pageIndex ? "var(--bg-elevated)" : "var(--bg-canvas)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 6,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="pj-btn pj-btn-ghost"
+                    style={{ padding: "0 4px", minHeight: 28 }}
+                    onClick={() => {
+                      setPageIndex(idx);
+                      setSelectedObj(null);
+                      refreshPageView(idx, scale, true);
+                    }}
+                  >
+                    <FileText size={14} aria-hidden="true" />
+                    <span className="pj-mono">Page {idx + 1}</span>
+                  </button>
+                  <div style={{ display: "flex", gap: 2 }}>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 26, height: 26 }}
+                      disabled={idx === 0}
+                      aria-label={`Move page ${idx + 1} up`}
+                      onClick={() => void handleReorderPage(idx, -1)}
+                    >
+                      <ArrowUp size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 26, height: 26 }}
+                      disabled={idx === docInfo.pageCount - 1}
+                      aria-label={`Move page ${idx + 1} down`}
+                      onClick={() => void handleReorderPage(idx, 1)}
+                    >
+                      <ArrowDown size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 26, height: 26 }}
+                      disabled={docInfo.pageCount <= 1}
+                      aria-label={`Delete page ${idx + 1}`}
+                      onClick={() => handleDeletePage(idx)}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </aside>
+        )}
+
+        {/* Center Document Viewport */}
+        <main
+          className="pj-canvas-viewport"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={async (e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const f = e.dataTransfer.files?.[0];
+            if (f && (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf"))) {
+              await openPdfBytes(new Uint8Array(await f.arrayBuffer()), f.name);
+            }
+          }}
+        >
+          {busyLabel && (
+            <div
+              role="status"
+              style={{
+                position: "sticky",
+                top: 8,
+                zIndex: 40,
+                background: "var(--bg-surface)",
+                border: "1px solid var(--border-strong)",
+                borderRadius: 999,
+                padding: "6px 14px",
+                fontSize: "0.8rem",
+                marginBottom: 12,
+                boxShadow: "0 8px 24px rgba(0,0,0,0.18)",
+              }}
+            >
+              {busyLabel}
+            </div>
+          )}
+
+          {!docInfo ? (
+            <div className="pj-empty-stage">
+              <div className="pj-dropzone" data-dragging={isDragging ? "true" : "false"}>
+                <span className="pj-badge pj-badge-exact">
+                  <Lock size={12} aria-hidden="true" />
+                  100% Offline · {platformLabel} · Zero Cloud Uploads
+                </span>
+                <h1
+                  style={{
+                    margin: "4px 0 0",
+                    fontFamily: "var(--font-display)",
+                    fontSize: "clamp(1.45rem, 3vw, 2rem)",
+                    letterSpacing: "-0.03em",
+                    lineHeight: 1.12,
+                  }}
+                >
+                  Drop a PDF to edit text in place
+                </h1>
+                <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.94rem", maxWidth: "48ch" }}>
+                  Click any line directly on the page. Original embedded fonts, spacing, and Urdu/Arabic RTL script stay intact — and you always see exact font status before saving.
+                </p>
+                <div style={{ display: "flex", gap: 10, marginTop: 6, flexWrap: "wrap", justifyContent: "center" }}>
+                  <button
+                    type="button"
+                    className="pj-btn pj-btn-primary"
+                    disabled={!engineReady}
+                    onClick={() => void handleOpenPicker()}
+                    style={{ minHeight: 42, padding: "0 18px", fontSize: "0.9rem" }}
+                  >
+                    <FolderOpen size={16} aria-hidden="true" />
+                    Choose local PDF
+                  </button>
+                  {savedDrafts.length > 0 && (
+                    <button
+                      type="button"
+                      className="pj-btn"
+                      disabled={!engineReady}
+                      style={{ minHeight: 42 }}
+                      onClick={async () => {
+                        const draft = await storage.loadDraft("latest");
+                        if (draft) {
+                          await openPdfBytes(
+                            draft.bytes,
+                            String(draft.meta.fileName || "recovered-draft.pdf"),
+                          );
+                        }
+                      }}
+                    >
+                      Resume last draft ({String(savedDrafts[0]?.meta.fileName || "PDF")})
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {samples.length > 0 && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                      Or try a real PDF right now (runs 100% in your browser)
+                    </span>
+                  </div>
+                  <div className="pj-sample-grid">
+                    {samples.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className="pj-sample-card"
+                        disabled={!engineReady}
+                        data-testid={`sample-${s.id}`}
+                        onClick={async () => {
+                          setBusyLabel(`Loading sample ${s.title}...`);
+                          try {
+                            const bytes = await s.loadBytes();
+                            await openPdfBytes(bytes, s.fileName);
+                          } catch (err) {
+                            setErrorMsg(err instanceof Error ? err.message : "Could not load sample PDF.");
+                            setBusyLabel(null);
+                          }
+                        }}
+                      >
+                        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--accent)" }}>
+                          {s.badge}
+                        </span>
+                        <strong style={{ fontSize: "0.88rem", fontFamily: "var(--font-display)" }}>
+                          {s.title}
+                        </strong>
+                        <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>{s.subtitle}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : showDiff ? (
+            <BeforeAfterDiff
+              before={engineRef.current?.getBaselineBitmap(pageIndex, scale) ?? null}
+              after={bitmap}
+              diffReport={diffReport}
+              onClose={() => setShowDiff(false)}
+            />
+          ) : (
+            <>
+              {/* Active Font Honesty Strip above the sheet */}
+              {lastFontReport && (
+                <div style={{ width: "100%", maxWidth: bitmap?.width ?? 720, marginBottom: 12 }}>
+                  <FontBadge
+                    fontName={lastFontReport.originalFontName}
+                    fontSizePt={selectedObj?.fontSize ?? 12}
+                    isEmbedded={lastFontReport.tier === 1}
+                    isSubset={lastFontReport.wasSubsetMiss}
+                    lastReport={lastFontReport}
+                    onUploadFontClick={() => fontInputRef.current?.click()}
+                  />
+                </div>
+              )}
+
+              {/* Rendered PDF Page Canvas + Click-to-Edit Text Hotspots */}
+              {bitmap && pageInfo && (
+                <div
+                  className="pj-sheet-stage"
+                  style={{ width: bitmap.width, height: bitmap.height }}
+                  data-testid="pdf-sheet-stage"
+                >
+                  <canvas
+                    ref={canvasRef}
+                    style={{ display: "block", width: bitmap.width, height: bitmap.height }}
+                  />
+
+                  {/* Interactive In-Place Text Object Overlays */}
+                  {pageInfo.textObjects.map((obj) => {
+                    const left = obj.bounds.left * scale;
+                    const top = (pageInfo.heightPt - obj.bounds.top) * scale;
+                    const width = Math.max(24, (obj.bounds.right - obj.bounds.left) * scale);
+                    const height = Math.max(16, (obj.bounds.top - obj.bounds.bottom) * scale);
+                    const isSelected = selectedObj?.id === obj.id;
+                    return (
+                      <button
+                        key={obj.id}
+                        type="button"
+                        className="pj-text-hotspot"
+                        data-selected={isSelected ? "true" : "false"}
+                        data-testid={`text-obj-${obj.objectIndex}`}
+                        aria-label={`Edit text: ${obj.text}`}
+                        title={`${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`}
+                        style={{ left: left - 2, top: top - 2, width: width + 4, height: height + 4 }}
+                        onClick={() => {
+                          setSelectedObj(obj);
+                          setDraftText(obj.text);
+                        }}
+                      />
+                    );
+                  })}
+
+                  {/* Contextual In-Place Editor Popover */}
+                  {selectedObj && (
+                    <div
+                      className="pj-inline-editor"
+                      data-testid="inline-text-editor"
+                      style={{
+                        left: Math.max(8, Math.min(bitmap.width - 300, selectedObj.bounds.left * scale)),
+                        top: Math.min(
+                          bitmap.height - 140,
+                          (pageInfo.heightPt - selectedObj.bounds.bottom) * scale + 8,
+                        ),
+                      }}
+                    >
+                      <FontBadge
+                        fontName={selectedObj.fontFamily || selectedObj.fontName}
+                        fontSizePt={selectedObj.fontSize}
+                        isEmbedded={selectedObj.isEmbedded}
+                        isSubset={selectedObj.isSubset}
+                        onUploadFontClick={() => fontInputRef.current?.click()}
+                      />
+
+                      <input
+                        type="text"
+                        autoFocus
+                        dir={activeDraftIsRtl || selectedObj.isRtl ? "rtl" : "ltr"}
+                        className="pj-inline-input"
+                        data-testid="inline-text-input"
+                        value={draftText}
+                        onChange={(e) => setDraftText(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            void handleApplyEdit();
+                          } else if (e.key === "Escape") {
+                            e.preventDefault();
+                            setSelectedObj(null);
+                          }
+                        }}
+                      />
+
+                      {userFonts.length > 0 && (
+                        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.75rem" }}>
+                          <span style={{ color: "var(--text-muted)" }}>Tier 5 override:</span>
+                          <select
+                            value={selectedUserFont}
+                            onChange={(e) => setSelectedUserFont(e.target.value)}
+                            style={{
+                              flex: 1,
+                              minHeight: 28,
+                              borderRadius: 4,
+                              border: "1px solid var(--border-strong)",
+                              background: "var(--bg-canvas)",
+                              color: "var(--text-primary)",
+                              fontSize: "0.75rem",
+                            }}
+                          >
+                            <option value="">Auto (Honest 5-Tier Order)</option>
+                            {userFonts.map((uf) => (
+                              <option key={uf.name} value={uf.name}>
+                                {uf.name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                          {activeDraftIsRtl || selectedObj.isRtl ? "RTL HarfBuzz · Enter to apply" : "Enter to apply · Esc to cancel"}
+                        </span>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button type="button" className="pj-btn" onClick={() => setSelectedObj(null)}>
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            className="pj-btn pj-btn-primary"
+                            data-testid="apply-edit-btn"
+                            onClick={() => void handleApplyEdit()}
+                          >
+                            <Check size={14} aria-hidden="true" />
+                            Apply
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Subtle Bottom Page Hint */}
+              {docInfo && pageInfo && (
+                <div
+                  className="pj-mono"
+                  style={{
+                    marginTop: 14,
+                    fontSize: "0.74rem",
+                    color: "var(--text-muted)",
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 14,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span>
+                    Page {pageIndex + 1} / {docInfo.pageCount}
+                  </span>
+                  <span>{pageInfo.textObjectCount} editable text runs</span>
+                  <span>Click any text line to edit in place</span>
+                </div>
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Right Collapsible Document & Object Inspector */}
+        {docInfo && showInspector && (
+          <aside className="pj-inspector" aria-label="Document inspector">
+            <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Type size={14} aria-hidden="true" />
+                  Document Fonts ({docInfo.embeddedFonts.length})
+                </strong>
+                <button type="button" className="pj-btn" style={{ minHeight: 28, fontSize: "0.74rem" }} onClick={() => fontInputRef.current?.click()}>
+                  <Upload size={12} aria-hidden="true" />
+                  Add .ttf
+                </button>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                {docInfo.embeddedFonts.map((f) => (
+                  <div
+                    key={f.name}
+                    style={{
+                      padding: "7px 9px",
+                      borderRadius: "var(--radius-sm)",
+                      border: "1px solid var(--border-hairline)",
+                      background: "var(--bg-canvas)",
+                      fontSize: "0.78rem",
+                    }}
+                  >
+                    <div style={{ fontWeight: 600 }}>{f.family}</div>
+                    <div className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                      {f.isEmbedded ? (f.isSubset ? "Embedded subset" : "Embedded full") : "Unembedded"} · w{f.weight}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {pageInfo && (
+              <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                  <Layers size={14} aria-hidden="true" />
+                  Images &amp; Shapes ({pageInfo.nonTextObjects.length})
+                </strong>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 240, overflowY: "auto" }}>
+                  {pageInfo.nonTextObjects.slice(0, 15).map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        padding: "6px 8px",
+                        borderRadius: "var(--radius-sm)",
+                        border: "1px solid var(--border-hairline)",
+                        background: "var(--bg-canvas)",
+                        fontSize: "0.75rem",
+                      }}
+                    >
+                      <span className="pj-mono">
+                        {item.kind} #{item.objectIndex}
+                      </span>
+                      <button
+                        type="button"
+                        className="pj-icon-btn"
+                        style={{ width: 26, height: 26 }}
+                        aria-label={`Delete ${item.kind} ${item.objectIndex}`}
+                        onClick={() => {
+                          if (!engineRef.current) return;
+                          engineRef.current.deleteObject(pageIndex, item.objectIndex);
+                          refreshPageView(pageIndex, scale);
+                          notify(`Deleted ${item.kind} #${item.objectIndex}`);
+                        }}
+                      >
+                        <Trash2 size={13} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </aside>
+        )}
+      </div>
+
+      {/* Transient Non-Intrusive Status Toast */}
+      {statusToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          style={{
+            position: "fixed",
+            bottom: 16,
+            right: 16,
+            zIndex: 50,
+            background: "var(--bg-surface)",
+            color: "var(--text-primary)",
+            border: "1px solid var(--border-strong)",
+            borderRadius: "var(--radius-md)",
+            padding: "9px 14px",
+            fontSize: "0.82rem",
+            boxShadow: "0 12px 32px rgba(0,0,0,0.22)",
+          }}
+        >
+          {statusToast}
+        </div>
+      )}
+
+      {/* Native <dialog> Modal for Digitally Signed PDF Safe Copy */}
+      <dialog ref={signedDialogRef} aria-labelledby="pj-signed-title">
+        <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+          <h1 id="pj-signed-title" style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", display: "flex", alignItems: "center", gap: 8 }}>
+            <ShieldAlert size={20} style={{ color: "var(--status-danger)" }} aria-hidden="true" />
+            Save Edited Copy of Signed PDF?
+          </h1>
+          <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>
+            This document contains a cryptographic digital signature. Modifying its bytes invalidates the original signature. PDFJutsu recommends saving a separate copy so your signed original remains untouched.
+          </p>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="pj-btn"
+              onClick={() => signedDialogRef.current?.close()}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="pj-btn pj-btn-primary"
+              autoFocus
+              onClick={() => {
+                signedDialogRef.current?.close();
+                void performSave(true);
+              }}
+            >
+              Save Copy ({docInfo ? proposeSafeCopyFilename(docInfo.fileName) : "edited.pdf"})
+            </button>
+          </div>
+        </div>
+      </dialog>
+
+      {/* Native <dialog> Command Palette */}
+      <CommandPalette open={cmdOpen} commands={commands} onClose={() => setCmdOpen(false)} />
+    </div>
+  );
+};
