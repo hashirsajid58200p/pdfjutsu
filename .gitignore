@@ -1,14 +1,26 @@
-__pycache__/
-*.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
-.venv/
-venv/
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
 dist/
 build/
-*.egg-info/
-.coverage
-htmlcov/
-.DS_Store
+.output/
+.wxt/
+*.tsbuildinfo
+
+# Rust / Tauri
+target/
+apps/desktop/src-tauri/gen/
+
+# Testing & Playwright
+test-results/
+playwright-report/
+coverage/
+
+# Local env & OS files
 .env
+.env.local
+.DS_Store
+Thumbs.db
+*.log

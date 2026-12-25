@@ -1,0 +1,24 @@
+{
+  "name": "pdfjutsu",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "PDFJutsu — Free, 100% offline, on-device Same-Font PDF Editor for Web, Browser Extension, and Desktop.",
+  "license": "MIT",
+  "packageManager": "pnpm@12.5.1",
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "test": "pnpm -r --if-present test",
+    "fixtures:generate": "node fixtures/pdfs/generate-fixtures.mjs",
+    "brand:sync": "node scripts/sync-brand-assets.mjs",
+    "verify:licenses": "node scripts/verify-licenses.mjs",
+    "verify:zero-ci": "node scripts/verify-zero-ci.mjs",
+    "verify:all": "node scripts/verify-zero-ci.mjs && node scripts/verify-licenses.mjs && pnpm -r typecheck && pnpm -r build && pnpm test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3",
+    "vitest": "^3.1.2"
+  }
+}
