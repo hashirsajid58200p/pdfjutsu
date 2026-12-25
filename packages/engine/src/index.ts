@@ -22,3 +22,4 @@ export { groupTextObjectsIntoLines } from "./text-layout.js";
 export { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
 export { PdfJutsuWorkerClient } from "./worker-client.js";
 export type { EngineRpcRequest, EngineRpcResponse } from "./worker.js";
+export { LocalDraftStorageAdapter, proposeSafeCopyFilename } from "./draft-storage.js";
