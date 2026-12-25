@@ -1,1 +1,24 @@
 export const ENGINE_VERSION = "0.1.0";
+
+export { PdfJutsuEngine, type PdfJutsuEngineOptions } from "./pdfium-engine.js";
+export {
+  HonestFontResolver,
+  extractSupportedCodePoints,
+  findMissingCharsInFont,
+  type FontResolutionInput,
+  type FontResolutionResult,
+} from "./font-resolver.js";
+export {
+  containsRtl,
+  containsUrdu,
+  shapeArabicContextualForms,
+  reorderBidiVisual,
+  shapeWithHarfBuzz,
+  shapeRtlText,
+  type HarfBuzzShapedGlyph,
+  type RtlShapeResult,
+} from "./rtl-shaper.js";
+export { groupTextObjectsIntoLines } from "./text-layout.js";
+export { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
+export { PdfJutsuWorkerClient } from "./worker-client.js";
+export type { EngineRpcRequest, EngineRpcResponse } from "./worker.js";
