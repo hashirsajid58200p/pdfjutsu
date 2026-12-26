@@ -15,9 +15,9 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/animate-ui/primitives/radix/tabs";
-import LightRays from "@/components/reactbits/LightRays";
 import Magnet from "@/components/reactbits/Magnet";
 import ShinyText from "@/components/reactbits/ShinyText";
+import Threads from "@/components/reactbits/Threads";
 import { OSIcon, SiteFooter, SiteHeader, wrap } from "@/components/SiteChrome";
 import {
   detectBrowserName,
@@ -67,12 +67,20 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem]"
         >
-          <LightRays
-            raysOrigin="top-center"
-            raysColor="#FF5A4A"
-            lightSpread={1.0}
-            rayLength={1.4}
-            intensity={0.9}
+          <Threads
+            color="#FF5A4A"
+            accentColor="#F7F7F1"
+            amplitude={1.0}
+            distance={0.25}
+            lineCount={56}
+            thickness={1.0}
+            angle={8}
+            speed={0.55}
+            parting={0.55}
+            fade={0.4}
+            brightness={1.15}
+            opacity={0.65}
+            enableMouseInteraction={true}
           />
         </div>
 

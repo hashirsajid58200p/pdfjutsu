@@ -11,8 +11,8 @@ import InteractivePdfShowcase from "@/components/InteractivePdfShowcase";
 import PlatformStrip from "@/components/PlatformStrip";
 import ProofAndPrivacy from "@/components/ProofAndPrivacy";
 import BlurText from "@/components/reactbits/BlurText";
-import LightRays from "@/components/reactbits/LightRays";
 import Magnet from "@/components/reactbits/Magnet";
+import Threads from "@/components/reactbits/Threads";
 import { OSIcon, SiteFooter, SiteHeader, wrap } from "@/components/SiteChrome";
 import { detectPlatform, getPlatformDisplayName, type PlatformId } from "@/lib/os";
 
@@ -33,24 +33,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   return (
     <div className="pj-site min-h-screen bg-ink text-paper">
       <div id="top" className="relative isolate overflow-hidden bg-ink text-paper">
-        {/* Atmospheric ReactBits LightRays in Hanko Vermilion */}
+        {/* Atmospheric ReactBits Threads in Hanko Vermilion & Washi Paper */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-screen min-h-[44rem]"
         >
-          <LightRays
-            raysOrigin="top-center"
-            raysColor="#FF5A4A"
-            raysSpeed={0.9}
-            lightSpread={0.92}
-            rayLength={1.55}
-            pulsating={false}
-            fadeDistance={1.0}
-            saturation={1.0}
-            followMouse={true}
-            mouseInfluence={0.12}
-            glow={0.55}
-            intensity={1.05}
+          <Threads
+            color="#FF5A4A"
+            accentColor="#F7F7F1"
+            amplitude={1.15}
+            distance={0.28}
+            lineCount={64}
+            thickness={1.1}
+            angle={10}
+            speed={0.65}
+            parting={0.65}
+            fade={0.35}
+            brightness={1.25}
+            opacity={0.72}
+            enableMouseInteraction={true}
           />
         </div>
 
