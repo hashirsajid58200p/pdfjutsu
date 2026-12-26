@@ -16,10 +16,8 @@ import chromeIcon from "@iconify-icons/fa6-brands/chrome";
 import edgeIcon from "@iconify-icons/fa6-brands/edge";
 import firefoxIcon from "@iconify-icons/fa6-brands/firefox-browser";
 import githubIcon from "@iconify-icons/fa6-brands/github";
-import DotGrid from "../components/reactbits/DotGrid.js";
 import BlurText from "../components/reactbits/BlurText.js";
 import Magnet from "../components/reactbits/Magnet.js";
-import ClickSpark from "../components/reactbits/ClickSpark.js";
 import { RealShowcase } from "../components/RealShowcase.js";
 
 export interface LandingPageProps {
@@ -97,43 +95,19 @@ const HOME_FAQS = [
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const [os, setOs] = useState<DetectedOs>("windows");
   const [activeScreen, setActiveScreen] = useState<(typeof STUDIO_SCREENS)[number]["id"]>("edit");
-  const [isDark, setIsDark] = useState(false);
 
   useEffect(() => {
     setOs(detectClientOs());
-    const syncTheme = () => {
-      const attr = document.documentElement.getAttribute("data-theme");
-      if (attr === "dark" || attr === "light") {
-        setIsDark(attr === "dark");
-      } else {
-        setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
-      }
-    };
-    syncTheme();
-    const obs = new MutationObserver(syncTheme);
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    return () => obs.disconnect();
   }, []);
 
   const osCta = OS_META[os];
   const currentScreen = STUDIO_SCREENS.find((s) => s.id === activeScreen) ?? STUDIO_SCREENS[0];
 
   return (
-    <ClickSpark sparkColor={isDark ? "#E84A3A" : "#C83223"} sparkSize={9} sparkRadius={16} sparkCount={7} duration={360}>
-      {/* 1. Centered Precision Hero with Official React Bits DotGrid + Real Studio Showcase */}
+    <>
+      {/* 1. Centered Precision Hero — Zero-Lag Pure CSS Architectural Drafting Grid */}
       <section className="site-hero">
-        <div className="hero-bg-layer" aria-hidden="true">
-          <DotGrid
-            dotSize={3.5}
-            gap={26}
-            baseColor={isDark ? "#2A2A32" : "#D6D3C9"}
-            activeColor={isDark ? "#E84A3A" : "#C83223"}
-            proximity={110}
-            strength={0.4}
-            opacity={isDark ? 0.55 : 0.72}
-            intro={false}
-          />
-        </div>
+        <div className="hero-bg-layer" aria-hidden="true" />
 
         <div className="site-container hero-centered">
           <div className="hero-title-wrap">
@@ -434,6 +408,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </div>
       </section>
-    </ClickSpark>
+    </>
   );
 };

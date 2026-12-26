@@ -84,7 +84,7 @@
   font-weight: 600;
 }
 
-/* Centered Antigravity / FormUndo-grade Hero with React Bits DotGrid */
+/* Centered Editorial Hero — Pure CSS Architectural Drafting Grid (0% CPU, 0 WebGL lag) */
 .site-hero {
   position: relative;
   overflow: hidden;
@@ -96,7 +96,13 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  mask-image: radial-gradient(ellipse 85% 75% at 50% 28%, #000 35%, transparent 95%);
+  background-image:
+    radial-gradient(ellipse 68% 48% at 50% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 72%),
+    linear-gradient(to right, color-mix(in srgb, var(--text-primary) 5.5%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--text-primary) 5.5%, transparent) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+  background-position: center top, center top, center top;
+  mask-image: radial-gradient(ellipse 88% 78% at 50% 22%, #000 32%, transparent 92%);
 }
 
 .hero-centered {
