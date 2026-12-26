@@ -130,35 +130,35 @@ const TOUR_STEPS = [
     mode: "edit" as StageMode,
     activeField: "total",
     invoiceTotal: "$2,400.00",
-    caption: "1. Click any text directly on the PDF — PDFJutsu inspects the embedded font subset.",
+    caption: "Click any text on the PDF to edit in place.",
   },
   {
     doc: "invoice" as DocTabId,
     mode: "edit" as StageMode,
     activeField: "total",
     invoiceTotal: "$2,850.00",
-    caption: "2. Typing '5' misses the embedded subset — PDFJutsu shows an honest Tier 4 match, never a silent swap.",
+    caption: "Missing subset glyph '5' → transparent Tier 4 match.",
   },
   {
     doc: "invoice" as DocTabId,
     mode: "diff" as StageMode,
     activeField: null,
     invoiceTotal: "$2,850.00",
-    caption: "3. Before / After diff verifies 0.00% pixel drift everywhere outside your edited line.",
+    caption: "Before / After diff: 0.00% outside drift.",
   },
   {
     doc: "rtl" as DocTabId,
     mode: "edit" as StageMode,
     activeField: "heading",
     invoiceTotal: "$2,850.00",
-    caption: "4. HarfBuzz WASM keeps Urdu & Arabic letters connected while inline digits stay left-to-right.",
+    caption: "HarfBuzz Urdu/Arabic RTL with intact digits.",
   },
   {
     doc: "signed" as DocTabId,
     mode: "edit" as StageMode,
     activeField: null,
     invoiceTotal: "$2,850.00",
-    caption: "5. Cryptographic /Sig signatures are detected upfront and protected with safe copy saving.",
+    caption: "Digital /Sig seal detected → saves safe copy.",
   },
 ] as const;
 
@@ -230,16 +230,16 @@ export default function InteractivePdfShowcase({
   const activeCaption = tourRunning
     ? TOUR_STEPS[tourStep]?.caption
     : mode === "legacy"
-      ? "Compare mode: Legacy editors silently substitute Arial/Times and push columns out of alignment."
+      ? "Other editors silently swap to Times/Arial and shift alignment."
       : mode === "diff"
-        ? "Drag the vermilion divider — 0.00% of pixels outside your edited line changed."
+        ? "Drag the divider — 0.00% outside drift."
         : doc === "invoice"
-          ? "Click any highlighted text on the invoice and type — try typing a '5' or '9' to test subset detection."
+          ? "Click any text to edit live — type '5' or '9' to test subset detection."
           : doc === "memo"
-            ? "Edit the header or left column live — the right column and rules stay pixel-locked."
+            ? "Edit header or left column — right column stays locked."
             : doc === "rtl"
-              ? "Type Urdu or Arabic mixed with numbers — letters stay contextually joined via HarfBuzz."
-              : "PDFJutsu reads /Sig ByteRange dictionaries automatically so signed originals are never corrupted.";
+              ? "Edit Urdu/Arabic live with connected letters and LTR digits."
+              : "Cryptographic /Sig detected — saves separate -edited.pdf copy.";
 
   return (
     <div id="studio" data-testid="hero-real-showcase" className="mx-auto w-full max-w-6xl text-left">
