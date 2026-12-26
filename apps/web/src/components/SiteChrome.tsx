@@ -1,21 +1,31 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Icon } from "@iconify/react/offline";
+import grokIcon from "@iconify-icons/bxl/grok";
 import chromeIcon from "@iconify-icons/fa6-brands/chrome";
 import edgeIcon from "@iconify-icons/fa6-brands/edge";
 import firefoxIcon from "@iconify-icons/fa6-brands/firefox-browser";
 import githubIcon from "@iconify-icons/fa6-brands/github";
+import arrowUpRightIcon from "@iconify-icons/lucide/arrow-up-right";
+import bookOpenIcon from "@iconify-icons/lucide/book-open";
 import chevronDownIcon from "@iconify-icons/lucide/chevron-down";
+import globeIcon from "@iconify-icons/lucide/globe";
+import claudeIcon from "@iconify-icons/simple-icons/claude";
+import geminiIcon from "@iconify-icons/simple-icons/googlegemini";
+import chatGptIcon from "@iconify-icons/simple-icons/openai";
+import perplexityIcon from "@iconify-icons/simple-icons/perplexity";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/animate-ui/components/radix/dropdown-menu";
 import type { BrowserId } from "@/lib/os";
 import { SITE } from "@/site";
 
-export const wrap = "mx-auto w-full max-w-5xl px-5 sm:px-8";
+export const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
 const BROWSER_ICONS = {
   chrome: chromeIcon,
@@ -37,9 +47,9 @@ const GUIDE_ITEMS = [
   { path: "/edit-pdf-without-changing-font", label: "Edit PDF without changing font" },
   { path: "/why-does-the-font-change-when-i-edit-a-pdf", label: "Why PDF fonts change" },
   { path: "/edit-pdf-same-font", label: "Same-font PDF editor" },
-  { path: "/edit-pdf-without-losing-formatting", label: "Keep PDF formatting" },
-  { path: "/urdu-arabic-pdf-editor", label: "Urdu & Arabic RTL" },
-  { path: "/offline-pdf-editor", label: "Offline verification" },
+  { path: "/edit-pdf-without-losing-formatting", label: "Keep PDF formatting intact" },
+  { path: "/urdu-arabic-pdf-editor", label: "Urdu & Arabic RTL editor" },
+  { path: "/offline-pdf-editor", label: "100% offline verification" },
 ] as const;
 
 export function SiteHeader({
@@ -49,7 +59,16 @@ export function SiteHeader({
   currentPath: string;
   onNavigate: (path: string) => void;
 }) {
+  const isHome = currentPath === "/";
+  const [scrolled, setScrolled] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 16);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const goPath = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -58,113 +77,192 @@ export function SiteHeader({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-rule bg-paper/92 backdrop-blur-md">
-      <div className={`${wrap} flex h-14 items-center justify-between gap-4`}>
-        <a
-          href="/"
-          onClick={(e) => goPath(e, "/")}
-          className="inline-flex shrink-0 items-center gap-2 text-ink no-underline"
-        >
-          <img
-            src="/brand/pdfjutsu-icon-light.svg"
-            alt="PDFJutsu"
-            width={24}
-            height={24}
-            className="size-6 rounded-[5px]"
-          />
-          <span className="text-[0.95rem] font-semibold tracking-tight text-ink">
-            PDFJutsu
-          </span>
-        </a>
+  const goHash = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
+    if (!isHome) {
+      e.preventDefault();
+      onNavigate("/");
+      window.setTimeout(() => {
+        document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
+      }, 60);
+    }
+  };
 
-        <div className="flex items-center gap-5">
+  return (
+    <header
+      className={`sticky top-0 z-40 border-b transition-colors duration-300 ${
+        scrolled
+          ? "border-white/[0.08] bg-ink/80 backdrop-blur-xl"
+          : "border-transparent bg-transparent"
+      }`}
+    >
+      <div className={`${wrap} flex h-16 items-center justify-between gap-4`}>
+        <div className="flex items-center gap-7">
+          <a
+            href="/"
+            onClick={(e) => goPath(e, "/")}
+            className="inline-flex shrink-0 items-center gap-2.5 text-paper no-underline"
+          >
+            <img
+              src="/brand/pdfjutsu-icon-dark.svg"
+              alt="PDFJutsu"
+              width={28}
+              height={28}
+              className="size-7 rounded-[7px]"
+            />
+            <span className="text-[1.05rem] font-bold tracking-tight text-paper">
+              PDF<span className="text-vermilion">Jutsu</span>
+            </span>
+          </a>
+
           <nav
             aria-label="Primary"
-            className="hidden items-center gap-5 text-sm text-graphite md:flex"
+            className="hidden items-center gap-6 text-sm font-medium text-paper/85 md:flex"
           >
             <a
-              href="/download"
-              onClick={(e) => goPath(e, "/download")}
-              className={`transition-colors hover:text-ink ${
-                currentPath === "/download" ? "font-medium text-ink" : ""
-              }`}
+              className="transition-colors hover:text-vermilion"
+              href="/#studio"
+              onClick={(e) => goHash(e, "#studio")}
             >
-              Extension
+              Live studio
+            </a>
+            <a
+              className="transition-colors hover:text-vermilion"
+              href="/#how"
+              onClick={(e) => goHash(e, "#how")}
+            >
+              How it works
+            </a>
+            <a
+              className="transition-colors hover:text-vermilion"
+              href="/#proof"
+              onClick={(e) => goHash(e, "#proof")}
+            >
+              Proof &amp; privacy
+            </a>
+            <a
+              className="transition-colors hover:text-vermilion"
+              href="/#features"
+              onClick={(e) => goHash(e, "#features")}
+            >
+              Features
             </a>
 
             <DropdownMenu open={guidesOpen} onOpenChange={setGuidesOpen}>
               <DropdownMenuTrigger asChild>
                 <button
                   type="button"
-                  className={`inline-flex cursor-pointer items-center gap-1 transition-colors hover:text-ink ${
+                  className={`inline-flex cursor-pointer items-center gap-1 transition-colors ${
                     guidesOpen || GUIDE_ITEMS.some((g) => g.path === currentPath)
-                      ? "font-medium text-ink"
-                      : "text-graphite"
+                      ? "text-vermilion"
+                      : "text-paper/85 hover:text-vermilion"
                   }`}
                 >
                   <span>Guides</span>
                   <Icon
                     icon={chevronDownIcon}
-                    className={`size-3.5 transition-transform duration-150 ${guidesOpen ? "rotate-180" : ""}`}
+                    className={`size-3.5 transition-transform duration-200 ${guidesOpen ? "rotate-180" : ""}`}
                     aria-hidden="true"
                   />
                 </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" sideOffset={8} className="w-60">
+              <DropdownMenuContent align="start" sideOffset={10} className="w-64">
+                <DropdownMenuLabel className="flex items-center gap-2 px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate">
+                  <Icon icon={bookOpenIcon} className="size-3.5 text-vermilion" aria-hidden="true" />
+                  <span>PDF Font &amp; Privacy Guides</span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="mx-1 my-1 bg-white/10" />
                 <DropdownMenuGroup className="flex flex-col gap-0.5">
-                  {GUIDE_ITEMS.map((item) => (
-                    <DropdownMenuItem
-                      key={item.path}
-                      onSelect={() => {
-                        setGuidesOpen(false);
-                        onNavigate(item.path);
-                        window.scrollTo({ top: 0, behavior: "smooth" });
-                      }}
-                      className={currentPath === item.path ? "font-medium text-ink" : ""}
-                    >
-                      <a href={item.path} onClick={(e) => e.preventDefault()} className="w-full truncate text-xs">
-                        {item.label}
-                      </a>
-                    </DropdownMenuItem>
-                  ))}
+                  {GUIDE_ITEMS.map((item) => {
+                    const active = currentPath === item.path;
+                    return (
+                      <DropdownMenuItem
+                        key={item.path}
+                        onSelect={() => {
+                          setGuidesOpen(false);
+                          onNavigate(item.path);
+                          window.scrollTo({ top: 0, behavior: "smooth" });
+                        }}
+                        className={active ? "bg-vermilion/12 font-semibold text-vermilion" : "text-mist"}
+                      >
+                        <a
+                          href={item.path}
+                          onClick={(e) => e.preventDefault()}
+                          className="w-full truncate text-xs"
+                        >
+                          {item.label}
+                        </a>
+                      </DropdownMenuItem>
+                    );
+                  })}
                 </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
 
             <a
-              href="/privacy"
-              onClick={(e) => goPath(e, "/privacy")}
-              className={`transition-colors hover:text-ink ${
-                currentPath === "/privacy" ? "font-medium text-ink" : ""
+              className={`transition-colors hover:text-vermilion ${
+                currentPath === "/download" ? "text-vermilion" : ""
               }`}
+              href="/download"
+              onClick={(e) => goPath(e, "/download")}
             >
-              Privacy
+              Extension
             </a>
           </nav>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <a
-              href={SITE.repoUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="GitHub"
-              className="grid size-8 place-items-center rounded-md text-graphite transition-colors hover:bg-desk hover:text-ink"
-            >
-              <Icon icon={githubIcon} className="size-4" aria-hidden="true" />
-            </a>
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <a
+            href={SITE.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="PDFJutsu on GitHub"
+            className="grid size-9 place-items-center rounded-full border border-white/12 bg-white/[0.03] text-mist transition-colors hover:border-white/25 hover:bg-white/[0.08] hover:text-paper"
+          >
+            <Icon icon={githubIcon} className="size-4" aria-hidden="true" />
+          </a>
 
-            <a
-              href="/app"
-              onClick={(e) => goPath(e, "/app")}
-              className="inline-flex h-8 items-center rounded-md bg-ink px-3.5 text-xs font-medium text-paper transition-colors hover:bg-hanko sm:text-sm"
-            >
-              Open Studio
-            </a>
-          </div>
+          <a
+            href="/app"
+            onClick={(e) => goPath(e, "/app")}
+            className="inline-flex items-center gap-1.5 rounded-full bg-vermilion px-4 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-paper sm:px-5 sm:py-2"
+          >
+            <span>Open Studio</span>
+            <Icon icon={arrowUpRightIcon} className="size-3.5" aria-hidden="true" />
+          </a>
         </div>
       </div>
     </header>
+  );
+}
+
+function AskAiBar() {
+  const encodedPrompt = encodeURIComponent(SITE.askAiPrompt);
+  const providers = [
+    { id: "chatgpt", label: "ChatGPT", href: `https://chatgpt.com/?q=${encodedPrompt}`, icon: chatGptIcon },
+    { id: "claude", label: "Claude", href: `https://claude.ai/new?q=${encodedPrompt}`, icon: claudeIcon },
+    { id: "perplexity", label: "Perplexity", href: `https://www.perplexity.ai/search?q=${encodedPrompt}`, icon: perplexityIcon },
+    { id: "gemini", label: "Gemini", href: `https://gemini.google.com/app?q=${encodedPrompt}`, icon: geminiIcon },
+    { id: "grok", label: "Grok", href: `https://grok.com/?q=${encodedPrompt}`, icon: grokIcon },
+  ] as const;
+
+  return (
+    <div className="mt-12 border-t border-white/10 pt-8 text-sm">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 sm:gap-x-6 sm:gap-y-3">
+        <span className="w-full text-slate sm:w-auto">Ask AI about PDFJutsu:</span>
+        {providers.map((provider) => (
+          <a
+            key={provider.id}
+            href={provider.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 text-mist transition-colors hover:text-vermilion"
+          >
+            <Icon icon={provider.icon} className="size-4 shrink-0" aria-hidden="true" />
+            <span>{provider.label}</span>
+          </a>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -180,56 +278,156 @@ export function SiteFooter({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const goHash = (e: React.MouseEvent<HTMLAnchorElement>, hash: string) => {
+    e.preventDefault();
+    if (window.location.pathname !== "/") {
+      onNavigate("/");
+      window.setTimeout(() => document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" }), 60);
+    } else {
+      document.querySelector(hash)?.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
   return (
-    <footer className="border-t border-rule bg-paper py-10 text-xs text-muted">
-      <div className={`${wrap} flex flex-col justify-between gap-5 sm:flex-row sm:items-center`}>
-        <div className="flex items-center gap-2 text-ink">
-          <img
-            src="/brand/pdfjutsu-icon-light.svg"
-            alt=""
-            width={18}
-            height={18}
-            className="size-4.5 rounded-[4px]"
-          />
-          <span className="font-semibold">PDFJutsu</span>
-          <span className="text-muted">· MIT License</span>
+    <footer className="border-t border-white/10 bg-ink pt-20 text-mist sm:pt-24">
+      <div className={wrap}>
+        <div className="grid gap-10 sm:grid-cols-3">
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-paper">
+              Product
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              <li>
+                <a href="/app" onClick={(e) => goPath(e, "/app")} className="hover:text-vermilion">
+                  Offline Web Studio
+                </a>
+              </li>
+              <li>
+                <a href="/#how" onClick={(e) => goHash(e, "#how")} className="hover:text-vermilion">
+                  How it works
+                </a>
+              </li>
+              <li>
+                <a href="/#proof" onClick={(e) => goHash(e, "#proof")} className="hover:text-vermilion">
+                  Before / After Proof
+                </a>
+              </li>
+              <li>
+                <a href="/#features" onClick={(e) => goHash(e, "#features")} className="hover:text-vermilion">
+                  Features
+                </a>
+              </li>
+              <li>
+                <a href="/privacy" onClick={(e) => goPath(e, "/privacy")} className="hover:text-vermilion">
+                  Privacy Policy
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-paper">
+              Web &amp; Extensions
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              <li>
+                <a
+                  href="/app"
+                  onClick={(e) => goPath(e, "/app")}
+                  className="group inline-flex items-center gap-2 hover:text-vermilion"
+                >
+                  <Icon icon={globeIcon} className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" aria-hidden="true" />
+                  <span>Instant Web Studio (Zero Install)</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/download?browser=chrome"
+                  onClick={(e) => goPath(e, "/download?browser=chrome")}
+                  className="group inline-flex items-center gap-2 hover:text-vermilion"
+                >
+                  <BrowserIcon browser="chrome" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Chrome &amp; Chromium Extension</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/download?browser=edge"
+                  onClick={(e) => goPath(e, "/download?browser=edge")}
+                  className="group inline-flex items-center gap-2 hover:text-vermilion"
+                >
+                  <BrowserIcon browser="edge" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Microsoft Edge Extension</span>
+                </a>
+              </li>
+              <li>
+                <a
+                  href="/download?browser=firefox"
+                  onClick={(e) => goPath(e, "/download?browser=firefox")}
+                  className="group inline-flex items-center gap-2 hover:text-vermilion"
+                >
+                  <BrowserIcon browser="firefox" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Mozilla Firefox Extension</span>
+                </a>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-paper">
+              Guides &amp; Proof
+            </h3>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {GUIDE_ITEMS.map((item) => (
+                <li key={item.path}>
+                  <a
+                    href={item.path}
+                    onClick={(e) => goPath(e, item.path)}
+                    className="hover:text-vermilion"
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        <nav aria-label="Footer" className="flex flex-wrap items-center gap-x-5 gap-y-2 text-graphite">
-          <a href="/app" onClick={(e) => goPath(e, "/app")} className="hover:text-ink">
-            Studio
-          </a>
-          <a href="/download" onClick={(e) => goPath(e, "/download")} className="hover:text-ink">
-            Extension
-          </a>
-          <a href="/privacy" onClick={(e) => goPath(e, "/privacy")} className="hover:text-ink">
-            Privacy
-          </a>
+        <AskAiBar />
+
+        {/* Oversized Editorial Wordmark */}
+        <div
+          aria-hidden="true"
+          className="mt-14 select-none whitespace-nowrap text-center leading-[0.88] tracking-[-0.05em]"
+          style={{ fontSize: "clamp(2.8rem, 13.5vw, 11rem)" }}
+        >
+          <span className="font-bold text-paper/[0.10]">PDF</span>
+          <span className="bg-gradient-to-b from-vermilion/35 to-vermilion/10 bg-clip-text font-light text-transparent">
+            Jutsu
+          </span>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 py-6 text-xs text-slate">
+          <div className="flex items-center gap-3">
+            <img
+              src="/brand/pdfjutsu-icon-dark.svg"
+              alt=""
+              width={20}
+              height={20}
+              className="size-5 rounded-[5px]"
+            />
+            <span>© {SITE.copyrightYear} {SITE.name} · MIT Licensed · 100% Offline</span>
+          </div>
           <a
-            href="/why-does-the-font-change-when-i-edit-a-pdf"
-            onClick={(e) => goPath(e, "/why-does-the-font-change-when-i-edit-a-pdf")}
-            className="hover:text-ink"
+            href={SITE.repoUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-slate transition-colors hover:text-paper"
           >
-            Why fonts change
+            <Icon icon={githubIcon} className="size-3.5" aria-hidden="true" />
+            <span>Open Source on GitHub</span>
           </a>
-          <a
-            href="/urdu-arabic-pdf-editor"
-            onClick={(e) => goPath(e, "/urdu-arabic-pdf-editor")}
-            className="hover:text-ink"
-          >
-            Urdu &amp; Arabic
-          </a>
-          <a
-            href="/offline-pdf-editor"
-            onClick={(e) => goPath(e, "/offline-pdf-editor")}
-            className="hover:text-ink"
-          >
-            Offline
-          </a>
-          <a href={SITE.repoUrl} target="_blank" rel="noopener noreferrer" className="hover:text-ink">
-            GitHub
-          </a>
-        </nav>
+        </div>
       </div>
     </footer>
   );
@@ -238,17 +436,19 @@ export function SiteFooter({
 export interface SiteChromeProps {
   currentPath: string;
   onNavigate: (path: string) => void;
+  showHeader?: boolean;
   children: React.ReactNode;
 }
 
 export const SiteChrome: React.FC<SiteChromeProps> = ({
   currentPath,
   onNavigate,
+  showHeader = true,
   children,
 }) => {
   return (
     <div className="pj-site flex flex-col">
-      <SiteHeader currentPath={currentPath} onNavigate={onNavigate} />
+      {showHeader && <SiteHeader currentPath={currentPath} onNavigate={onNavigate} />}
       <main className="flex-1">{children}</main>
       <SiteFooter onNavigate={onNavigate} />
     </div>

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { MotionConfig } from "motion/react";
+import ClickSpark from "@/components/reactbits/ClickSpark";
 import { SiteChrome } from "@/components/SiteChrome";
 import { SEO_PAGES } from "@/data/seoPages";
 import { DownloadPage } from "@/pages/DownloadPage";
@@ -54,6 +55,7 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0 });
   }, []);
 
+  // Full offline Studio keeps its own Washi/Sumi theme & zero marketing wrappers
   if (route === "/app") {
     return <WebStudioPage onBackHome={() => navigate("/")} />;
   }
@@ -79,5 +81,11 @@ export const App: React.FC = () => {
     view = <LandingPage onNavigate={navigate} />;
   }
 
-  return <MotionConfig reducedMotion="user">{view}</MotionConfig>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <ClickSpark sparkColor="#FF5A4A" sparkSize={8} sparkRadius={18} sparkCount={6}>
+        {view}
+      </ClickSpark>
+    </MotionConfig>
+  );
 };
