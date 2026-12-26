@@ -252,7 +252,7 @@ const COMPARE_ROWS = [
     icon: hardDriveIcon,
     label: "Where your PDFs go",
     cloud: "Uploaded to remote cloud servers to parse and rewrite",
-    local: "100% on-device WASM & Rust — zero bytes leave your machine",
+    local: "100% on-device WebAssembly — zero bytes leave your browser",
   },
   {
     icon: languagesIcon,

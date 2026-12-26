@@ -39,7 +39,7 @@ export const SEO_PAGES: Record<string, SeoPageConfig> = {
         body: "PDFJutsu executes a strict 5-Tier Honest Font Order locally on your device:",
         bullets: [
           "Tier 1 — Embedded PDF font: used directly whenever your typed characters exist inside the PDF.",
-          "Tier 2 — Local OS font: exact match from your Windows, macOS, or Linux installed fonts (Desktop app & supported browsers).",
+          "Tier 2 — Local browser font: exact match from your installed fonts via the Local Font Access API in supported browsers.",
           "Tier 3 — Offline cached open font: reuses locally cached open-source families with zero cloud uploads.",
           "Tier 4 — Metric-compatible free font: same-width Liberation & Noto matches so lines never wrap or collide.",
           "Tier 5 — User-uploaded .ttf / .otf: drop your brand font locally for instant exact matching.",
@@ -53,7 +53,7 @@ export const SEO_PAGES: Record<string, SeoPageConfig> = {
       },
       {
         q: "Are my PDFs uploaded to a server to inspect fonts?",
-        a: "No. Everything runs locally inside your browser (PDFium WASM + HarfBuzz WASM) or native Desktop app with zero cloud uploads.",
+        a: "No. Everything runs locally inside your browser tab or MV3 browser extension (PDFium WASM + HarfBuzz WASM) with zero cloud uploads.",
       },
     ],
   },
@@ -129,7 +129,7 @@ export const SEO_PAGES: Record<string, SeoPageConfig> = {
       },
       {
         heading: "3. Missing Local System Fonts in Web Sandboxes",
-        body: "Browser-based cloud editors cannot read fonts installed on your computer. PDFJutsu solves this by inspecting embedded glyphs first, indexing your local OS fonts in the native Desktop app, and offering metric-compatible fallbacks plus 1-click .ttf/.otf loading.",
+        body: "Browser-based cloud editors cannot read fonts installed on your computer. PDFJutsu solves this by inspecting embedded glyphs first, matching local fonts via the browser Local Font Access API when granted, and offering metric-compatible fallbacks plus 1-click .ttf/.otf loading.",
       },
     ],
     faqs: [
@@ -172,7 +172,7 @@ export const SEO_PAGES: Record<string, SeoPageConfig> = {
     description:
       "Edit sensitive contracts, tax returns, and invoices with zero cloud uploads. Open DevTools Network tab to verify zero outbound PDF traffic.",
     h1: "100% offline PDF editor — your files never leave your device.",
-    lead: "PDFJutsu compiles PDFium and HarfBuzz to local WebAssembly (Web & Extension) and pairs them with a native Rust desktop core. Disconnect your Wi-Fi and keep editing.",
+    lead: "PDFJutsu compiles PDFium and HarfBuzz to local WebAssembly for both the Web Studio and Browser Extension. Disconnect your Wi-Fi and keep editing.",
     targetKeyword: "free offline pdf editor",
     sections: [
       {

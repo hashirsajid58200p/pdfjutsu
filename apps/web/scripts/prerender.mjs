@@ -30,7 +30,7 @@ const ROUTES = [
       "Edit existing PDF text in place while keeping original fonts, kerning, layout, and Urdu/Arabic RTL script intact. Free & 100% offline with zero cloud uploads.",
     h1: "Edit PDF without changing font or format — free & 100% offline.",
     bodyHtml:
-      "<p>PDFJutsu is a free, 100% offline Same-Font PDF Editor for Web, Browser Extension, and Desktop. Edit text in place with honest 5-tier font handling, HarfBuzz Urdu/Arabic RTL shaping, and Before/After pixel diff proof.</p>",
+      "<p>PDFJutsu is a free, 100% offline Same-Font PDF Editor for Web and Browser Extension (Chrome, Edge, Firefox). Edit text in place with honest 5-tier font handling, HarfBuzz Urdu/Arabic RTL shaping, and Before/After pixel diff proof.</p>",
   },
   {
     route: "/app",
@@ -93,16 +93,16 @@ const ROUTES = [
       "Edit sensitive contracts, tax returns, and invoices with zero cloud uploads. Open DevTools Network tab to verify zero outbound PDF traffic.",
     h1: "100% offline PDF editor — your files never leave your device.",
     bodyHtml:
-      "<p>Zero cloud uploads, zero accounts, zero telemetry. Disconnect Wi-Fi and keep editing with local WebAssembly and native Rust desktop binaries.</p>",
+      "<p>Zero cloud uploads, zero accounts, zero telemetry. Disconnect Wi-Fi and keep editing locally via PDFium and HarfBuzz WebAssembly in your browser or extension.</p>",
   },
   {
     route: "/download",
-    title: "Download PDFJutsu — Web, Browser Extension & Desktop (Win/Mac/Linux)",
+    title: "PDFJutsu Browser Extension — Chrome, Edge, Firefox & Web Studio",
     description:
-      "Run PDFJutsu instantly in your browser, install the Chrome/Edge/Firefox MV3 extension, or download the native Desktop app for Windows, macOS, and Linux.",
-    h1: "Download PDFJutsu — Free & 100% Offline",
+      "Run PDFJutsu instantly in your browser or install the Chrome, Edge, and Firefox MV3 extension to edit any PDF directly in your browser offline.",
+    h1: "PDFJutsu Browser Extension — Free & 100% Offline",
     bodyHtml:
-      "<p>Available as a zero-install Web Studio, Chrome/Edge/Firefox MV3 Extension, and native Tauri v2 + Rust Desktop App with local OS system font discovery.</p>",
+      "<p>Available as a zero-install Web Studio and a Chrome, Edge, and Firefox MV3 browser extension that lets you edit any PDF you open in your browser completely offline.</p>",
   },
   {
     route: "/privacy",

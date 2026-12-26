@@ -30,7 +30,7 @@ export const App: React.FC = () => {
     } else if (route === "/app") {
       document.title = "PDFJutsu Offline Web Studio — Edit PDF In-Place (Zero Uploads)";
     } else if (route === "/download") {
-      document.title = "Download PDFJutsu — Web, Browser Extension & Desktop (Win/Mac/Linux)";
+      document.title = "PDFJutsu Browser Extension — Chrome, Edge, Firefox & Web Studio";
     } else if (route === "/privacy") {
       document.title = "Privacy Policy — PDFJutsu (Zero Uploads, Zero Telemetry)";
     } else {

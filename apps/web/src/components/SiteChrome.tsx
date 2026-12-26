@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { Icon } from "@iconify/react/offline";
 import grokIcon from "@iconify-icons/bxl/grok";
-import appleIcon from "@iconify-icons/fa6-brands/apple";
 import chromeIcon from "@iconify-icons/fa6-brands/chrome";
+import edgeIcon from "@iconify-icons/fa6-brands/edge";
+import firefoxIcon from "@iconify-icons/fa6-brands/firefox-browser";
 import githubIcon from "@iconify-icons/fa6-brands/github";
-import linuxIcon from "@iconify-icons/fa6-brands/linux";
-import windowsIcon from "@iconify-icons/fa6-brands/windows";
 import arrowUpRightIcon from "@iconify-icons/lucide/arrow-up-right";
 import bookOpenIcon from "@iconify-icons/lucide/book-open";
 import chevronDownIcon from "@iconify-icons/lucide/chevron-down";
-import downloadIcon from "@iconify-icons/lucide/download";
+import globeIcon from "@iconify-icons/lucide/globe";
 import claudeIcon from "@iconify-icons/simple-icons/claude";
 import geminiIcon from "@iconify-icons/simple-icons/googlegemini";
 import chatGptIcon from "@iconify-icons/simple-icons/openai";
@@ -23,25 +22,25 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/animate-ui/components/radix/dropdown-menu";
-import type { PlatformId } from "@/lib/os";
+import type { BrowserId } from "@/lib/os";
 import { SITE } from "@/site";
 
 export const wrap = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
-const OS_ICONS = {
-  macos: appleIcon,
-  windows: windowsIcon,
-  linux: linuxIcon,
+const BROWSER_ICONS = {
+  chrome: chromeIcon,
+  edge: edgeIcon,
+  firefox: firefoxIcon,
 } as const;
 
-export function OSIcon({
-  platform,
+export function BrowserIcon({
+  browser,
   className = "size-4",
 }: {
-  platform: PlatformId;
+  browser: BrowserId;
   className?: string;
 }) {
-  return <Icon icon={OS_ICONS[platform]} className={className} aria-hidden="true" />;
+  return <Icon icon={BROWSER_ICONS[browser]} className={className} aria-hidden="true" />;
 }
 
 const GUIDE_ITEMS = [
@@ -148,7 +147,6 @@ export function SiteHeader({
               Features
             </a>
 
-            {/* Animate UI Radix DropdownMenu for SEO Technical Guides */}
             <DropdownMenu open={guidesOpen} onOpenChange={setGuidesOpen}>
               <DropdownMenuTrigger asChild>
                 <button
@@ -207,7 +205,7 @@ export function SiteHeader({
               href="/download"
               onClick={(e) => goPath(e, "/download")}
             >
-              Download
+              Extension
             </a>
           </nav>
         </div>
@@ -329,57 +327,47 @@ export function SiteFooter({
 
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-paper">
-              Downloads
+              Web &amp; Extensions
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
                 <a
-                  href="/download?os=macos"
-                  onClick={(e) => goPath(e, "/download?os=macos")}
+                  href="/app"
+                  onClick={(e) => goPath(e, "/app")}
                   className="group inline-flex items-center gap-2 hover:text-vermilion"
                 >
-                  <OSIcon platform="macos" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
-                  <span>macOS (Apple Silicon &amp; Intel)</span>
+                  <Icon icon={globeIcon} className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" aria-hidden="true" />
+                  <span>Instant Web Studio (Zero Install)</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="/download?os=windows"
-                  onClick={(e) => goPath(e, "/download?os=windows")}
+                  href="/download?browser=chrome"
+                  onClick={(e) => goPath(e, "/download?browser=chrome")}
                   className="group inline-flex items-center gap-2 hover:text-vermilion"
                 >
-                  <OSIcon platform="windows" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
-                  <span>Windows (10 &amp; 11)</span>
+                  <BrowserIcon browser="chrome" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Chrome &amp; Chromium Extension</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="/download?os=linux"
-                  onClick={(e) => goPath(e, "/download?os=linux")}
+                  href="/download?browser=edge"
+                  onClick={(e) => goPath(e, "/download?browser=edge")}
                   className="group inline-flex items-center gap-2 hover:text-vermilion"
                 >
-                  <OSIcon platform="linux" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
-                  <span>Linux (.deb &amp; AppImage)</span>
+                  <BrowserIcon browser="edge" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Microsoft Edge Extension</span>
                 </a>
               </li>
               <li>
                 <a
-                  href="/download?os=extension"
-                  onClick={(e) => goPath(e, "/download?os=extension")}
+                  href="/download?browser=firefox"
+                  onClick={(e) => goPath(e, "/download?browser=firefox")}
                   className="group inline-flex items-center gap-2 hover:text-vermilion"
                 >
-                  <Icon icon={chromeIcon} className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" aria-hidden="true" />
-                  <span>Chrome, Edge &amp; Firefox Extension</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  href="/download"
-                  onClick={(e) => goPath(e, "/download")}
-                  className="group inline-flex items-center gap-2 hover:text-vermilion"
-                >
-                  <Icon icon={downloadIcon} className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" aria-hidden="true" />
-                  <span>All downloads</span>
+                  <BrowserIcon browser="firefox" className="size-4 shrink-0 text-slate transition-colors group-hover:text-vermilion" />
+                  <span>Mozilla Firefox Extension</span>
                 </a>
               </li>
             </ul>

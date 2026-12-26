@@ -31,7 +31,7 @@ const STEPS: readonly StepDef[] = [
     id: "open",
     label: "1. Open locally",
     title: "Drop any PDF straight on your device.",
-    text: "Runs PDFium and HarfBuzz WebAssembly inside your browser tab, extension, or native desktop app. Zero uploads, zero signups.",
+    text: "Runs PDFium and HarfBuzz WebAssembly inside your browser tab or extension. Zero uploads, zero signups.",
   },
   {
     id: "edit",
@@ -166,11 +166,11 @@ function EditSameFontScene() {
       note: "All glyphs exist inside the embedded PDF cmap.",
     },
     {
-      badge: "Tier 2 · Local OS System Font",
-      font: "Helvetica Neue Bold (fontdb)",
+      badge: "Tier 2 · Local Browser Font",
+      font: "Helvetica Neue Bold (Local Font API)",
       sample: "Q4 Operations Review",
       tone: "jade",
-      note: "Matched exact font already installed on your OS.",
+      note: "Matches installed fonts locally when browser access is granted.",
     },
     {
       badge: "Tier 4 · Metric-Matched Free Font",
@@ -296,7 +296,7 @@ function VerifyAndSaveScene() {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <span className="inline-flex items-center gap-1.5 font-medium text-paper">
           <Icon icon={shieldCheckIcon} className="size-4 text-vermilion" aria-hidden="true" />
-          Atomic crash-safe write · Signed copy guard
+          Safe local export · Signed copy guard
         </span>
         <span className="font-mono text-[11px] text-jade">Verified locally</span>
       </div>

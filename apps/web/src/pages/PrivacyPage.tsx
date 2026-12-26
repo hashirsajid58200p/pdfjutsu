@@ -52,7 +52,7 @@ export const PrivacyPage: React.FC = () => {
           Local-only storage
         </h2>
         <p className="text-sm leading-7 text-mist sm:text-base">
-          Optional work-in-progress drafts and light/dark studio preferences are saved strictly on your own device (browser IndexedDB/OPFS or native desktop app data folder). Clearing site data or uninstalling removes them immediately.
+          Optional work-in-progress drafts and light/dark studio preferences are saved strictly on your own device (browser IndexedDB / OPFS storage). Clearing site data or removing the extension deletes them immediately.
         </p>
       </section>
 

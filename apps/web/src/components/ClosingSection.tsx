@@ -7,8 +7,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/animate-ui/components/radix/accordion";
-import { OSIcon, wrap } from "@/components/SiteChrome";
-import { getPlatformDisplayName, type PlatformId } from "@/lib/os";
+import { BrowserIcon, wrap } from "@/components/SiteChrome";
+import { getBrowserDisplayName, type BrowserId } from "@/lib/os";
 
 const FAQ_GROUPS = [
   {
@@ -27,7 +27,7 @@ const FAQ_GROUPS = [
       {
         id: "custom-font",
         q: "Can I use my own custom company or brand .ttf / .otf font?",
-        a: "Yes. Open the Font Inspector in PDFJutsu Studio and drop any local .ttf or .otf file. In the native Desktop app, PDFJutsu also scans every font already installed on Windows, macOS, or Linux automatically.",
+        a: "Yes. Open the Font Inspector in PDFJutsu Studio and drop any local .ttf or .otf file — or grant Local Font Access in supported browsers to match fonts already installed on your computer automatically.",
       },
       {
         id: "scanned-signed",
@@ -37,35 +37,35 @@ const FAQ_GROUPS = [
     ],
   },
   {
-    title: "Privacy & Platforms",
+    title: "Privacy & Browser Extension",
     items: [
       {
         id: "zero-uploads",
         q: "Does PDFJutsu upload my PDF anywhere?",
-        a: "Never. Everything executes locally inside your browser tab, browser extension, or native desktop app. Open DevTools → Network while editing and saving — you will observe zero outbound PDF uploads, zero analytics, and zero telemetry.",
+        a: "Never. Everything executes locally inside your browser tab or browser extension via PDFium and HarfBuzz WebAssembly. Open DevTools → Network while editing and saving — you will observe zero outbound PDF uploads, zero analytics, and zero telemetry.",
       },
       {
         id: "pricing",
         q: "Is PDFJutsu really free with no watermarks or accounts?",
-        a: "Yes — $0, MIT-licensed core, zero signups, zero daily file limits, and zero watermarks across Web Studio, Browser Extension, and Desktop.",
+        a: "Yes — $0, MIT-licensed core, zero signups, zero daily file limits, and zero watermarks across both the Web Studio and Browser Extension.",
       },
       {
-        id: "platforms",
-        q: "Which browsers and operating systems are supported?",
-        a: "Web Studio runs in any modern Chromium, Firefox, or Safari browser. The MV3 extension supports Chrome, Edge, and Firefox. Native Desktop installers are built for Windows (10/11), macOS (Apple Silicon & Intel), and Linux (.deb & AppImage).",
+        id: "browsers",
+        q: "How does the Browser Extension work?",
+        a: "Install the Manifest V3 extension in Chrome, Edge, or Firefox. Whenever you open a PDF in your browser or right-click any PDF link, you can launch it straight into PDFJutsu Studio and edit it in place — completely offline.",
       },
     ],
   },
 ] as const;
 
 export default function ClosingSection({
-  platform,
+  browser,
   onNavigate,
 }: {
-  platform: PlatformId;
+  browser: BrowserId;
   onNavigate: (path: string) => void;
 }) {
-  const osLabel = getPlatformDisplayName(platform);
+  const browserLabel = getBrowserDisplayName(browser);
 
   return (
     <>
@@ -124,7 +124,7 @@ export default function ClosingSection({
             Fix the typo. Keep the font. Never upload.
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-base text-ink/80 sm:text-lg">
-            Start editing locally inside your browser right now, or grab the native {osLabel} app and browser extension.
+            Start editing locally inside your browser right now, or add the {browserLabel} extension to edit any PDF you open online.
           </p>
           <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <button
@@ -139,16 +139,16 @@ export default function ClosingSection({
               <Icon icon={arrowUpRightIcon} className="size-4.5" aria-hidden="true" />
             </button>
             <a
-              href={`/download?os=${platform}`}
+              href={`/download?browser=${browser}`}
               onClick={(e) => {
                 e.preventDefault();
-                onNavigate(`/download?os=${platform}`);
+                onNavigate(`/download?browser=${browser}`);
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }}
               className="inline-flex min-h-12 items-center gap-2 px-4 text-base font-semibold text-ink hover:underline"
             >
-              <OSIcon platform={platform} className="size-4" />
-              <span>Download for {osLabel} &amp; Extension</span>
+              <BrowserIcon browser={browser} className="size-4" />
+              <span>Add Extension for {browserLabel}, Edge &amp; Firefox</span>
               <Icon icon={arrowRightIcon} className="size-4" aria-hidden="true" />
             </a>
           </div>

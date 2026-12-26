@@ -67,7 +67,7 @@ function FeatureRow({
 function HonestFontCaptureDemo({ tick }: { tick: number }) {
   const pills = [
     { label: "Tier 1 · Embedded Original ✓", cls: "bg-[#0A0A0D]/92 text-jade ring-jade/35" },
-    { label: "Tier 2 · Local OS fontdb Match ✓", cls: "bg-[#0A0A0D]/92 text-jade ring-jade/35" },
+    { label: "Tier 2 · Local Browser Font Match ✓", cls: "bg-[#0A0A0D]/92 text-jade ring-jade/35" },
     { label: "Tier 4 · Metric-Safe Liberation Sans Bold", cls: "bg-[#0A0A0D]/92 text-amber ring-amber/40" },
   ] as const;
   const cur = pills[tick % pills.length]!;
@@ -265,7 +265,7 @@ const FEATURE_ITEMS = [
     text: "Other editors quietly replace missing subset characters with generic Arial. PDFJutsu inspects the embedded OpenType cmap first and always tells you the exact font used.",
     bullets: [
       "Tier 1 edits in place whenever embedded glyphs cover your text",
-      "Tier 2 indexes native OS fonts via Rust fontdb in the desktop app",
+      "Tier 2 matches installed fonts locally via the browser Local Font Access API",
       "Tier 4 bundles metric-compatible Liberation & Noto fonts so widths never shift",
     ],
     actionLabel: "Cycle font resolution tiers",
@@ -310,7 +310,7 @@ const FEATURE_ITEMS = [
     bullets: [
       "Detects cryptographic /Sig ByteRange seals and defaults to -edited.pdf copies",
       "Flags image-only scanned pages and offers clean vector overlay text",
-      "Atomic temp-file + rename saves on Desktop prevent partial-write corruption",
+      "Non-overwriting local exports keep your original PDF untouched on disk",
     ],
     actionLabel: "Toggle signed and scanned guard previews",
   },

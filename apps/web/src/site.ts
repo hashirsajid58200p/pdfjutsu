@@ -1,4 +1,4 @@
-import type { PlatformId } from "@/lib/os";
+import type { BrowserId } from "@/lib/os";
 
 export const SITE = {
   name: "PDFJutsu",
@@ -8,59 +8,51 @@ export const SITE = {
   repoUrl: "https://github.com/hashirsajid58200p/pdfjutsu",
   releasesUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
   askAiPrompt:
-    "Tell me about PDFJutsu (pdfjutsu.com), the free 100% offline Same-Font PDF Editor that edits PDFs in place without changing fonts or uploading files, with HarfBuzz Urdu/Arabic RTL shaping and Before/After pixel diff verification.",
-  platforms: {
-    macos: {
-      label: "macOS",
-      installerFormat: ".dmg · Apple Silicon & Intel",
-      primaryButtonLabel: "Download for macOS",
+    "Tell me about PDFJutsu (pdfjutsu.com), the free 100% offline Same-Font PDF Editor for Web and Browser Extension (Chrome, Edge, Firefox) that lets you open any PDF in your browser and edit text in place without changing fonts or uploading files, with HarfBuzz Urdu/Arabic RTL shaping and Before/After pixel diff verification.",
+  browsers: {
+    chrome: {
+      label: "Chrome",
+      format: "Manifest V3 · Bundled Local WASM",
+      primaryButtonLabel: "Add to Chrome",
       primaryUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      altLabel: "Universal .dmg build",
-      altUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      requirements: "macOS 11 Big Sur or newer (M1–M4 & Intel). Reads local Mac fonts automatically.",
-      installerTitle: "Native macOS Desktop Studio",
-      installerDescription:
-        "Indexes every installed macOS font via native Rust fontdb so subsetted PDFs keep exact typography. Opens PDFs directly from Finder with atomic crash-safe saving.",
-      notes: "100% offline binary · zero telemetry · zero cloud uploads",
+      requirements: "Google Chrome, Brave, Arc, Opera, Vivaldi, and Chromium browsers.",
+      title: "PDFJutsu Extension for Chrome",
+      description:
+        "Open any PDF link or local file directly inside Chrome and click once to edit it in place — keeping original fonts, layout, and Urdu/Arabic RTL script intact with zero uploads.",
+      notes: "Zero <all_urls> spying · 100% local PDFium + HarfBuzz WASM",
     },
-    windows: {
-      label: "Windows",
-      installerFormat: ".exe / .msi · 64-bit",
-      primaryButtonLabel: "Download for Windows",
+    edge: {
+      label: "Edge",
+      format: "Manifest V3 · Bundled Local WASM",
+      primaryButtonLabel: "Add to Edge",
       primaryUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      altLabel: "Portable .msi installer",
-      altUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      requirements: "Windows 10 & Windows 11 (64-bit). Automatically matches installed Windows fonts.",
-      installerTitle: "Native Windows Desktop Studio",
-      installerDescription:
-        "Integrates with right-click Open With, scans local Windows system fonts natively in Rust, and writes atomic temporary files so crashes never corrupt existing PDFs.",
-      notes: "100% offline binary · zero accounts · zero watermarks",
+      requirements: "Microsoft Edge (Chromium). Works completely offline once installed.",
+      title: "PDFJutsu Extension for Microsoft Edge",
+      description:
+        "Edit any PDF you open in Microsoft Edge directly inside an offline studio tab — ideal for invoices, forms, and contracts that must never touch a cloud server.",
+      notes: "Zero telemetry · instant local font access when granted",
     },
-    linux: {
-      label: "Linux",
-      installerFormat: ".deb / .AppImage · x86_64",
-      primaryButtonLabel: "Download for Linux",
+    firefox: {
+      label: "Firefox",
+      format: "Manifest V3 · Signed XPI + Open Source",
+      primaryButtonLabel: "Add to Firefox",
       primaryUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      altLabel: "Portable AppImage",
-      altUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
-      requirements: "Ubuntu, Debian, Fedora, Arch (Wayland & X11). Full system font discovery.",
-      installerTitle: "Native Linux Desktop Studio",
-      installerDescription:
-        "Ships as a clean .deb package and portable AppImage powered by Tauri v2 + PDFium & HarfBuzz. Reads system fonts via fontdb with zero background daemons.",
-      notes: "MIT licensed core · zero network calls",
+      requirements: "Mozilla Firefox 121+ (Desktop). Full reproducible source build.",
+      title: "PDFJutsu Extension for Firefox",
+      description:
+        "Right-click any PDF link or open local PDFs straight in Firefox to edit text in place with honest 5-tier font handling and Before/After 0.00% drift verification.",
+      notes: "MIT licensed · zero remote scripts · 100% on-device",
     },
   } satisfies Record<
-    PlatformId,
+    BrowserId,
     {
       label: string;
-      installerFormat: string;
+      format: string;
       primaryButtonLabel: string;
       primaryUrl: string;
-      altLabel: string;
-      altUrl: string;
       requirements: string;
-      installerTitle: string;
-      installerDescription: string;
+      title: string;
+      description: string;
       notes: string;
     }
   >,

@@ -1,6 +1,6 @@
 import { Icon } from "@iconify/react/offline";
 import globeIcon from "@iconify-icons/lucide/globe";
-import laptopIcon from "@iconify-icons/lucide/laptop";
+import languagesIcon from "@iconify-icons/lucide/languages";
 import puzzleIcon from "@iconify-icons/lucide/puzzle";
 import typeIcon from "@iconify-icons/lucide/type";
 import SpotlightCard from "@/components/reactbits/SpotlightCard";
@@ -11,33 +11,33 @@ const SURFACES = [
     id: "web",
     title: "Web Studio",
     badge: ".wasm",
-    caption: "Zero install. Runs PDFium + HarfBuzz inside your browser tab.",
+    caption: "Zero install. Open any PDF straight inside your browser tab.",
     icon: globeIcon,
     action: "/app",
   },
   {
-    id: "desktop",
-    title: "Desktop App",
-    badge: "Win / Mac / Linux",
-    caption: "Native Rust fontdb scans your OS fonts + atomic crash-safe saves.",
-    icon: laptopIcon,
-    action: "/download",
-  },
-  {
     id: "extension",
-    title: "Extension",
+    title: "Browser Extension",
     badge: "Chrome / Edge / FF",
-    caption: "Right-click any PDF link to edit privately offline in one tab.",
+    caption: "Open any PDF in your browser and edit it right away — 100% offline.",
     icon: puzzleIcon,
-    action: "/download?os=extension",
+    action: "/download",
   },
   {
     id: "fonts",
     title: "5-Tier Fonts",
     badge: ".ttf / .otf",
-    caption: "Embedded, local OS, metric-safe OFL, or drop your brand font.",
+    caption: "Embedded cmap, local browser fonts, metric-safe OFL, or your own font.",
     icon: typeIcon,
     action: "/edit-pdf-without-changing-font",
+  },
+  {
+    id: "rtl",
+    title: "Urdu & Arabic RTL",
+    badge: "HarfBuzz WASM",
+    caption: "Cursive letters stay connected right-to-left with mixed digits intact.",
+    icon: languagesIcon,
+    action: "/urdu-arabic-pdf-editor",
   },
 ] as const;
 
@@ -49,10 +49,10 @@ export default function PlatformStrip({
   return (
     <section id="platforms" className={`${wrap} py-24 sm:py-32`}>
       <div className="mx-auto max-w-2xl text-center">
-        <p className="text-sm font-medium text-vermilion">Runs everywhere offline</p>
+        <p className="text-sm font-medium text-vermilion">Built for your browser</p>
         <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-tight sm:text-5xl">
-          One local engine.{" "}
-          <span className="text-mist/55">Every platform you use.</span>
+          One offline engine.{" "}
+          <span className="text-mist/55">Web Studio &amp; Extension.</span>
         </h2>
       </div>
 

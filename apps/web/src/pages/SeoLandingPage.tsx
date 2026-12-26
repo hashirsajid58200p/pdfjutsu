@@ -55,7 +55,7 @@ export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ page, onNavigate
             onClick={() => onNavigate("/download")}
             className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 text-sm font-semibold text-paper transition-colors hover:border-vermilion/50 hover:text-vermilion"
           >
-            <span>Download App</span>
+            <span>Get Browser Extension</span>
           </button>
         </div>
       </header>

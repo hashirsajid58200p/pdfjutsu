@@ -12,47 +12,45 @@ import PlatformStrip from "@/components/PlatformStrip";
 import ProofAndPrivacy from "@/components/ProofAndPrivacy";
 import BlurText from "@/components/reactbits/BlurText";
 import Magnet from "@/components/reactbits/Magnet";
-import Threads from "@/components/reactbits/Threads";
-import { OSIcon, SiteFooter, SiteHeader, wrap } from "@/components/SiteChrome";
-import { detectPlatform, getPlatformDisplayName, type PlatformId } from "@/lib/os";
+import MicroSlats from "@/components/reactbits/MicroSlats";
+import { BrowserIcon, SiteFooter, SiteHeader, wrap } from "@/components/SiteChrome";
+import { detectBrowserId, getBrowserDisplayName, type BrowserId } from "@/lib/os";
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
-  const [platform, setPlatform] = useState<PlatformId>("windows");
+  const [browser, setBrowser] = useState<BrowserId>("chrome");
   const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => {
-    setPlatform(detectPlatform());
+    setBrowser(detectBrowserId());
   }, []);
 
-  const osName = getPlatformDisplayName(platform);
+  const browserName = getBrowserDisplayName(browser);
 
   return (
     <div className="pj-site min-h-screen bg-ink text-paper">
       <div id="top" className="relative isolate overflow-hidden bg-ink text-paper">
-        {/* Atmospheric ReactBits Threads in Hanko Vermilion & Washi Paper */}
+        {/* ReactBits MicroSlats Kinetic Hero Background */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-screen min-h-[44rem]"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-screen min-h-[44rem] overflow-hidden"
         >
-          <Threads
-            color="#FF5A4A"
-            accentColor="#F7F7F1"
-            amplitude={1.15}
-            distance={0.28}
-            lineCount={64}
-            thickness={1.1}
-            angle={10}
-            speed={0.65}
-            parting={0.65}
-            fade={0.35}
-            brightness={1.25}
-            opacity={0.72}
-            enableMouseInteraction={true}
+          <MicroSlats
+            preset="tide"
+            color="#E84A3A"
+            glintColor="#FFF2EE"
+            backgroundColor="#0A0A0A"
+            fog={0.58}
+            glint={0.7}
+            contrast={1.25}
+            interactive={true}
+            cursorStrength={1.0}
+            className="size-full opacity-90"
           />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/30 via-ink/25 to-ink" />
         </div>
 
         <SiteHeader currentPath="/" onNavigate={onNavigate} />
@@ -61,7 +59,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           <div className="relative flex flex-col items-center justify-center pb-10 pt-14 sm:pb-12 sm:pt-20">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 mx-auto h-[26rem] max-w-4xl -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(10,10,10,0.72)_30%,transparent)]"
+              className="pointer-events-none absolute inset-x-0 top-1/2 -z-10 mx-auto h-[26rem] max-w-4xl -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(10,10,10,0.82)_35%,transparent)]"
             />
 
             <h1 className="mx-auto max-w-5xl text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-[4.75rem]">
@@ -84,7 +82,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             </h1>
 
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-7 text-paper/85 sm:text-xl">
-              Click any line directly on the page and type. Keep embedded fonts, layout, and Urdu or Arabic RTL script intact — free and 100% offline on your device.
+              Open any PDF right in your browser and edit text directly on the page. Keep embedded fonts, layout, and Urdu or Arabic RTL script intact — free and 100% offline.
             </p>
 
             <div className="mt-9 flex w-full flex-col items-center justify-center gap-3.5 sm:w-auto sm:flex-row sm:gap-5">
@@ -107,7 +105,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <button
                 type="button"
                 onClick={() => setDemoOpen(true)}
-                className="group inline-flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-white/15 bg-white/[0.04] px-7 text-base font-semibold text-paper backdrop-blur-md transition-all hover:border-vermilion/55 hover:bg-white/[0.08] hover:text-vermilion sm:w-auto sm:text-lg"
+                className="group inline-flex min-h-14 w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border border-white/15 bg-black/45 px-7 text-base font-semibold text-paper backdrop-blur-md transition-all hover:border-vermilion/55 hover:bg-black/65 hover:text-vermilion sm:w-auto sm:text-lg"
               >
                 <Icon
                   icon={playIcon}
@@ -118,32 +116,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               </button>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-mist/75 sm:text-sm">
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-mist/85 sm:text-sm">
               <a
-                href={`/download?os=${platform}`}
+                href={`/download?browser=${browser}`}
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate(`/download?os=${platform}`);
+                  onNavigate(`/download?browser=${browser}`);
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }}
-                className="inline-flex items-center gap-1.5 font-medium text-paper/90 transition-colors hover:text-vermilion"
+                className="inline-flex items-center gap-1.5 font-medium text-paper transition-colors hover:text-vermilion"
               >
-                <OSIcon platform={platform} className="size-3.5 text-vermilion" />
-                <span>Download for {osName}</span>
+                <BrowserIcon browser={browser} className="size-3.5 text-vermilion" />
+                <span>Add to {browserName} — edit any browser PDF</span>
               </a>
-              <span aria-hidden="true" className="text-white/20">·</span>
-              <a
-                href="/download?os=extension"
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate("/download?os=extension");
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }}
-                className="transition-colors hover:text-paper"
-              >
-                Chrome, Edge &amp; Firefox Extension
-              </a>
-              <span aria-hidden="true" className="text-white/20">·</span>
+              <span aria-hidden="true" className="text-white/25">·</span>
+              <span>Chrome, Edge &amp; Firefox</span>
+              <span aria-hidden="true" className="text-white/25">·</span>
               <span>$0 · Zero uploads</span>
             </div>
           </div>
@@ -165,7 +153,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       <PlatformStrip onNavigate={onNavigate} />
       <FeaturesShowcase />
       <GuidesPreview onNavigate={onNavigate} />
-      <ClosingSection platform={platform} onNavigate={onNavigate} />
+      <ClosingSection browser={browser} onNavigate={onNavigate} />
       <SiteFooter onNavigate={onNavigate} />
     </div>
   );
