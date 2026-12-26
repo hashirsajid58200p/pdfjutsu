@@ -63,12 +63,12 @@ function DropdownMenuContent({
     <DropdownMenuContentPrimitive
       sideOffset={sideOffset}
       className={cn(
-        'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-white/14 bg-[#0D0E11]/95 p-1.5 text-paper shadow-[0_24px_64px_-16px_rgba(0,0,0,0.92),inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-xl outline-none',
+        'z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-rule-strong bg-white p-1 text-ink shadow-[0_12px_32px_-8px_rgba(17,17,17,0.14)] outline-none',
         className,
       )}
       {...props}
     >
-      <DropdownMenuHighlightPrimitive className="absolute inset-0 z-0 rounded-xl bg-white/[0.08]">
+      <DropdownMenuHighlightPrimitive className="absolute inset-0 z-0 rounded-lg bg-desk">
         {children}
       </DropdownMenuHighlightPrimitive>
     </DropdownMenuContentPrimitive>
@@ -107,7 +107,7 @@ function DropdownMenuItem({
         data-inset={inset}
         data-variant={variant}
         className={cn(
-          "relative flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-sm text-mist outline-hidden select-none transition-colors focus:text-paper data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+          "relative flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-sm text-graphite outline-hidden select-none transition-colors focus:text-ink data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[inset]:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
           className,
         )}
         {...props}
