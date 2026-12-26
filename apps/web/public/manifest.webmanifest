@@ -1,0 +1,17 @@
+{
+  "name": "PDFJutsu",
+  "short_name": "PDFJutsu",
+  "description": "Free, 100% offline Same-Font PDF Editor. Edit PDF text in place on your own device with zero cloud uploads.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#F6F5F0",
+  "theme_color": "#0B0B0D",
+  "icons": [
+    {
+      "src": "/brand/icon-dark.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

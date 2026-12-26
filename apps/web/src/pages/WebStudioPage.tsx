@@ -22,29 +22,72 @@ async function fetchSample(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-/** Optional Tier 2 browser Local Font Access API adapter (zero network calls). */
+/** Optional Tier 2 browser Local Font Access API adapter with session-local caching (zero network calls). */
 function createBrowserLocalFontAdapter(): FontAdapter {
+  type LocalFontMeta = { family: string; fullName: string; style: string; blob: () => Promise<Blob> };
+  let cachedCatalog: LocalFontMeta[] | null = null;
+  const loadedBinaries = new Map<string, {
+    name: string;
+    family: string;
+    weight: number;
+    italic: boolean;
+    tier: 2;
+    bytes: Uint8Array;
+  }>();
+  const MAX_FONT_CACHE = 24;
+
   return {
     async findLocalFont(query) {
       const w = window as unknown as {
-        queryLocalFonts?: () => Promise<Array<{ family: string; fullName: string; style: string; blob: () => Promise<Blob> }>>;
+        queryLocalFonts?: () => Promise<LocalFontMeta[]>;
       };
       if (typeof w.queryLocalFonts !== "function") return null;
+      const target = query.family.toLowerCase();
+      const wantBold = query.weight >= 600 || /bold|black|heavy|semibold/i.test(query.baseName);
+      const wantItalic = Boolean(query.italic);
+      const cacheKey = `${target}|${wantBold ? 1 : 0}|${wantItalic ? 1 : 0}`;
+      const cached = loadedBinaries.get(cacheKey);
+      if (cached) {
+        // LRU refresh
+        loadedBinaries.delete(cacheKey);
+        loadedBinaries.set(cacheKey, cached);
+        return cached;
+      }
+
       try {
-        const fonts = await w.queryLocalFonts();
-        const target = query.family.toLowerCase();
-        const match = fonts.find((f) => f.family.toLowerCase() === target);
-        if (!match) return null;
-        const blob = await match.blob();
+        if (!cachedCatalog) {
+          cachedCatalog = await w.queryLocalFonts();
+        }
+        const candidates = cachedCatalog.filter((f) => f.family.toLowerCase() === target);
+        if (candidates.length === 0) return null;
+        const scored = candidates
+          .map((f) => {
+            const isBold = /bold|black|heavy|semibold/i.test(f.style);
+            const isItalic = /italic|oblique/i.test(f.style);
+            let score = 0;
+            if (isBold === wantBold) score += 20;
+            if (isItalic === wantItalic) score += 10;
+            if (!wantBold && /regular|normal|book/i.test(f.style)) score += 5;
+            return { f, isBold, isItalic, score };
+          })
+          .sort((a, b) => b.score - a.score);
+        const best = scored[0]!;
+        const blob = await best.f.blob();
         const bytes = new Uint8Array(await blob.arrayBuffer());
-        return {
-          name: match.fullName,
-          family: match.family,
-          weight: /bold/i.test(match.style) ? 700 : 400,
-          italic: /italic|oblique/i.test(match.style),
-          tier: 2,
+        const record = {
+          name: best.f.fullName,
+          family: best.f.family,
+          weight: best.isBold ? 700 : 400,
+          italic: best.isItalic,
+          tier: 2 as const,
           bytes,
         };
+        if (loadedBinaries.size >= MAX_FONT_CACHE) {
+          const oldest = loadedBinaries.keys().next().value;
+          if (oldest !== undefined) loadedBinaries.delete(oldest);
+        }
+        loadedBinaries.set(cacheKey, record);
+        return record;
       } catch {
         return null;
       }
@@ -60,26 +103,42 @@ export const WebStudioPage: React.FC<WebStudioPageProps> = ({ onBackHome }) => {
       {
         id: "invoice-subset",
         title: "Business Invoice",
-        subtitle: "Tests subsetted embedded font detection & honest Tier badge",
-        badge: "SUBSET FONT",
+        subtitle: "Update bold totals with subsetted embedded glyphs",
+        badge: "Subset font",
         fileName: "invoice-subset.pdf",
         loadBytes: () => fetchSample("/samples/invoice-subset.pdf"),
       },
       {
         id: "word-business",
         title: "Operations Memo",
-        subtitle: "Multi-paragraph, two-column layout with embedded sans/serif",
-        badge: "MULTI-COLUMN",
+        subtitle: "Two-column layout with embedded sans and serif fonts",
+        badge: "Multi-column",
         fileName: "word-business.pdf",
         loadBytes: () => fetchSample("/samples/word-business.pdf"),
       },
       {
         id: "urdu-rtl",
         title: "Urdu RTL Receipt",
-        subtitle: "HarfBuzz cursive joining + mixed LTR PKR numbers",
-        badge: "URDU RTL",
+        subtitle: "Connected cursive script with mixed PKR amounts",
+        badge: "Urdu RTL",
         fileName: "urdu-rtl.pdf",
         loadBytes: () => fetchSample("/samples/urdu-rtl.pdf"),
+      },
+      {
+        id: "scanned-receipt",
+        title: "Scanned Receipt",
+        subtitle: "Image-only scan with clean text overlay mode",
+        badge: "Scanned",
+        fileName: "scanned-receipt.pdf",
+        loadBytes: () => fetchSample("/samples/scanned-receipt.pdf"),
+      },
+      {
+        id: "signed-agreement",
+        title: "Signed Agreement",
+        subtitle: "Digitally signed PDF with safe-copy protection",
+        badge: "Signed",
+        fileName: "signed-agreement.pdf",
+        loadBytes: () => fetchSample("/samples/signed-agreement.pdf"),
       },
     ],
     [],

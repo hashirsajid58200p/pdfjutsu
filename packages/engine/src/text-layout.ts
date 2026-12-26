@@ -38,8 +38,14 @@ export function groupTextObjectsIntoLines(
 
   for (const obj of sorted) {
     let placed = false;
-    for (const group of rawGroups) {
+    // Reverse-scan only the active baseline window (sorted descending by bottom Y) -> O(N) on dense pages!
+    for (let g = rawGroups.length - 1; g >= 0; g--) {
+      const group = rawGroups[g]!;
       const last = group[group.length - 1]!;
+      const maxYTol = Math.max(12, Math.max(last.fontSize, obj.fontSize) * 1.5);
+      if (last.bounds.bottom - obj.bounds.bottom > maxYTol) {
+        break;
+      }
       const yTol = Math.max(2.5, Math.min(last.fontSize, obj.fontSize) * 0.45);
       const sameBaseline = Math.abs(last.bounds.bottom - obj.bounds.bottom) <= yTol;
       const similarSize = Math.abs(last.fontSize - obj.fontSize) <= Math.max(1.5, last.fontSize * 0.18);

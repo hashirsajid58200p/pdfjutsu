@@ -1,5 +1,5 @@
-import React from "react";
-import { Moon, Sun } from "lucide-react";
+import React, { useState } from "react";
+import { Menu, Moon, Sun, X } from "lucide-react";
 import { getResolvedTheme, type ThemePreference } from "@pdfjutsu/ui";
 
 export interface SiteChromeProps {
@@ -18,10 +18,12 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
   children,
 }) => {
   const resolved = getResolvedTheme(themePref);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const linkClick = (path: string) => (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
+    setMobileMenuOpen(false);
     onNavigate(path);
   };
 
@@ -108,8 +110,40 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
             >
               Open Offline Studio
             </a>
+            <button
+              type="button"
+              className="pj-icon-btn site-mobile-menu-btn"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((v) => !v)}
+            >
+              {mobileMenuOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <nav className="site-mobile-drawer" aria-label="Mobile navigation">
+            <a href="/edit-pdf-without-changing-font" onClick={linkClick("/edit-pdf-without-changing-font")} className="site-link">
+              Same-Font Editing
+            </a>
+            <a href="/urdu-arabic-pdf-editor" onClick={linkClick("/urdu-arabic-pdf-editor")} className="site-link">
+              Urdu &amp; Arabic RTL
+            </a>
+            <a href="/why-does-the-font-change-when-i-edit-a-pdf" onClick={linkClick("/why-does-the-font-change-when-i-edit-a-pdf")} className="site-link">
+              Why Fonts Change
+            </a>
+            <a href="/offline-pdf-editor" onClick={linkClick("/offline-pdf-editor")} className="site-link">
+              100% Offline Proof
+            </a>
+            <a href="/download" onClick={linkClick("/download")} className="site-link">
+              Download
+            </a>
+            <a href="/privacy" onClick={linkClick("/privacy")} className="site-link">
+              Privacy Policy
+            </a>
+          </nav>
+        )}
       </header>
 
       <main style={{ flex: 1 }}>{children}</main>

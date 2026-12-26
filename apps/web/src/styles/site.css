@@ -1,5 +1,65 @@
 @import "@pdfjutsu/ui/styles.css";
 
+/* Self-hosted offline fonts (zero external font CDN requests) */
+@font-face {
+  font-family: "Liberation Sans";
+  src: url("/fonts/LiberationSans-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Liberation Sans";
+  src: url("/fonts/LiberationSans-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Liberation Mono";
+  src: url("/fonts/LiberationMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Naskh Arabic";
+  src: url("/fonts/NotoNaskhArabic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Noto Nastaliq Urdu";
+  src: url("/fonts/NotoNastaliqUrdu-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.site-mobile-menu-btn {
+  display: none;
+}
+
+.site-mobile-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-surface);
+}
+
+.site-mobile-drawer .site-link {
+  padding: 10px 4px;
+  font-size: 0.95rem;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.site-mobile-drawer .site-link:last-child {
+  border-bottom: 0;
+}
+
 .site-shell {
   min-height: 100dvh;
   display: flex;
@@ -296,6 +356,9 @@
 @media (max-width: 720px) {
   .site-nav-links {
     display: none;
+  }
+  .site-mobile-menu-btn {
+    display: inline-flex;
   }
   .site-hero {
     padding: 36px 0 32px;

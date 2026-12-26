@@ -27,10 +27,21 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
 }) => {
   const [mode, setMode] = useState<"split" | "side">("split");
   const [splitPct, setSplitPct] = useState(50);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const splitStageRef = useRef<HTMLDivElement | null>(null);
   const beforeRef = useRef<HTMLCanvasElement | null>(null);
   const afterRef = useRef<HTMLCanvasElement | null>(null);
   const sideBeforeRef = useRef<HTMLCanvasElement | null>(null);
   const sideAfterRef = useRef<HTMLCanvasElement | null>(null);
+
+  const updateSplitFromClientX = (clientX: number) => {
+    const el = splitStageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    setSplitPct(Number(pct.toFixed(1)));
+  };
 
   useEffect(() => {
     if (mode === "split") {
@@ -115,6 +126,25 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
       {mode === "split" ? (
         <div style={{ padding: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
           <div
+            ref={splitStageRef}
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId);
+              setIsDraggingSplit(true);
+              updateSplitFromClientX(e.clientX);
+            }}
+            onPointerMove={(e) => {
+              if (!isDraggingSplit) return;
+              updateSplitFromClientX(e.clientX);
+            }}
+            onPointerUp={(e) => {
+              if (isDraggingSplit) {
+                setIsDraggingSplit(false);
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }
+            }}
+            onPointerCancel={() => setIsDraggingSplit(false)}
             style={{
               position: "relative",
               width: "100%",
@@ -123,22 +153,26 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
               border: "1px solid var(--border-strong)",
               background: "#ffffff",
               overflow: "hidden",
+              cursor: isDraggingSplit ? "grabbing" : "ew-resize",
+              touchAction: "none",
+              userSelect: "none",
             }}
           >
             <canvas
               ref={afterRef}
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
             />
             <div
               style={{
                 position: "absolute",
                 inset: 0,
                 clipPath: `inset(0 ${100 - splitPct}% 0 0)`,
+                pointerEvents: "none",
               }}
             >
               <canvas
                 ref={beforeRef}
-                style={{ width: "100%", height: "100%", display: "block" }}
+                style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
               />
             </div>
             <div
@@ -151,8 +185,32 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
                 width: 2,
                 background: "var(--accent)",
                 transform: "translateX(-1px)",
+                pointerEvents: "none",
               }}
-            />
+            >
+              <span
+                style={{
+                  position: "absolute",
+                  top: "50%",
+                  left: "50%",
+                  transform: "translate(-50%, -50%)",
+                  width: 28,
+                  height: 28,
+                  borderRadius: "999px",
+                  background: "var(--accent)",
+                  color: "var(--accent-on)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.28)",
+                  border: "2px solid #ffffff",
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
+                }}
+              >
+                <SlidersHorizontal size={12} aria-hidden="true" />
+              </span>
+            </div>
             <span
               className="pj-mono"
               style={{

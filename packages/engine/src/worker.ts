@@ -21,7 +21,11 @@ async function dispatch(method: string, p: Record<string, unknown> = {}): Promis
       await engine.init();
       return { ready: true };
     case "openDocument":
-      return engine.openDocument(p.bytes as Uint8Array, p.fileName as string);
+      return engine.openDocument(
+        p.bytes as Uint8Array,
+        p.fileName as string,
+        (p.password as string | undefined) ?? "",
+      );
     case "closeDocument":
       engine.closeDocument();
       return { closed: true };
@@ -31,13 +35,33 @@ async function dispatch(method: string, p: Record<string, unknown> = {}): Promis
       return engine.renderPage(p.pageIndex as number, (p.scale as number) ?? 1.5, {
         captureBaseline: Boolean(p.captureBaseline),
       });
+    case "renderThumbnail":
+      return engine.renderThumbnail(p.pageIndex as number, (p.scale as number) ?? 0.22);
     case "editText":
       return engine.editText(
         p.pageIndex as number,
         p.objectId as string,
         p.newText as string,
-        p.options as { preferredUserFontName?: string; baselineScale?: number } | undefined,
+        p.options as Parameters<PdfJutsuEngine["editText"]>[3],
       );
+    case "previewFontMatch":
+      return engine.previewFontMatch(
+        p.pageIndex as number,
+        p.objectId as string,
+        p.draftText as string,
+        p.opts as Parameters<PdfJutsuEngine["previewFontMatch"]>[3],
+      );
+    case "duplicateTextObject":
+      return engine.duplicateTextObject(
+        p.pageIndex as number,
+        p.objectId as string,
+        (p.dxPt as number | undefined) ?? 0,
+        (p.dyPt as number | undefined) ?? -16,
+      );
+    case "listFallbackFonts":
+      return engine.listFallbackFonts();
+    case "searchText":
+      return engine.searchText(p.query as string);
     case "addOverlayText":
       return engine.addOverlayText(
         p.pageIndex as number,
@@ -82,6 +106,8 @@ async function dispatch(method: string, p: Record<string, unknown> = {}): Promis
       return engine.saveDocument();
     case "computePageDiff":
       return engine.computePageDiff(p.pageIndex as number, (p.scale as number) ?? 1.5);
+    case "getPerformanceMetrics":
+      return engine.getPerformanceMetrics();
     default:
       throw new Error(`Unknown PDFJutsu worker RPC method: ${method}`);
   }

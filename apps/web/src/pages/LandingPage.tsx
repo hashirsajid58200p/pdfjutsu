@@ -1,5 +1,5 @@
 import React from "react";
-import { Check, Globe, Laptop, Puzzle, ShieldCheck, X } from "lucide-react";
+import { Globe, Laptop, Puzzle, ShieldCheck } from "lucide-react";
 import { InteractiveHeroDemo } from "../components/InteractiveHeroDemo.js";
 
 export interface LandingPageProps {
@@ -253,6 +253,3 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
     </>
   );
 };
-
-// Re-export unused icons check guard
-export const _ICON_REFS = { Check, X };
