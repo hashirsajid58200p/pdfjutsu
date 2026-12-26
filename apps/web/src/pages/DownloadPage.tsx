@@ -1,224 +1,315 @@
 import React, { useEffect, useState } from "react";
-import { Icon } from "@iconify/react";
-import globeIcon from "@iconify-icons/ph/globe";
-import checkCircleIcon from "@iconify-icons/ph/check-circle";
-import appleIcon from "@iconify-icons/fa6-brands/apple";
-import windowsIcon from "@iconify-icons/fa6-brands/windows";
-import linuxIcon from "@iconify-icons/fa6-brands/linux";
+import { Icon } from "@iconify/react/offline";
 import chromeIcon from "@iconify-icons/fa6-brands/chrome";
 import edgeIcon from "@iconify-icons/fa6-brands/edge";
 import firefoxIcon from "@iconify-icons/fa6-brands/firefox-browser";
 import githubIcon from "@iconify-icons/fa6-brands/github";
+import arrowUpRightIcon from "@iconify-icons/lucide/arrow-up-right";
+import checkIcon from "@iconify-icons/lucide/check";
+import downloadIcon from "@iconify-icons/lucide/download";
+import globeIcon from "@iconify-icons/lucide/globe";
+import {
+  Tabs,
+  TabsHighlight,
+  TabsHighlightItem,
+  TabsList,
+  TabsTrigger,
+} from "@/components/animate-ui/primitives/radix/tabs";
+import LightRays from "@/components/reactbits/LightRays";
+import Magnet from "@/components/reactbits/Magnet";
+import ShinyText from "@/components/reactbits/ShinyText";
+import { OSIcon, SiteFooter, SiteHeader, wrap } from "@/components/SiteChrome";
+import {
+  detectBrowserName,
+  readInitialDownloadTabFromUrl,
+  type DownloadTabId,
+  type PlatformId,
+} from "@/lib/os";
+import { SITE } from "@/site";
 
 export interface DownloadPageProps {
   onNavigate: (path: string) => void;
 }
 
-type PlatformTab = "macos" | "windows" | "linux" | "extension" | "web";
+const DESKTOP_PLATFORMS: PlatformId[] = ["macos", "windows", "linux"];
 
-function detectInitialTab(): PlatformTab {
-  if (typeof navigator === "undefined") return "windows";
-  const ua = `${navigator.userAgent} ${navigator.platform}`.toLowerCase();
-  if (ua.includes("mac")) return "macos";
-  if (ua.includes("linux")) return "linux";
-  return "windows";
-}
-
-function detectBrowserName(): "Chrome" | "Edge" | "Firefox" {
-  if (typeof navigator === "undefined") return "Chrome";
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes("edg/")) return "Edge";
-  if (ua.includes("firefox")) return "Firefox";
-  return "Chrome";
-}
-
-const TABS: Array<{ id: PlatformTab; label: string; icon: typeof appleIcon }> = [
-  { id: "macos", label: "macOS", icon: appleIcon },
-  { id: "windows", label: "Windows", icon: windowsIcon },
-  { id: "linux", label: "Linux", icon: linuxIcon },
-  { id: "extension", label: "Browser Extension", icon: chromeIcon },
-  { id: "web", label: "Web Studio", icon: globeIcon },
+const TAB_ITEMS: Array<{ id: DownloadTabId; label: string }> = [
+  { id: "macos", label: "macOS" },
+  { id: "windows", label: "Windows" },
+  { id: "linux", label: "Linux" },
+  { id: "extension", label: "Extension" },
+  { id: "web", label: "Web Studio" },
 ];
 
 export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
-  const [activeTab, setActiveTab] = useState<PlatformTab>("windows");
+  const [selected, setSelected] = useState<DownloadTabId>("windows");
   const [browserName, setBrowserName] = useState<"Chrome" | "Edge" | "Firefox">("Chrome");
 
   useEffect(() => {
-    setActiveTab(detectInitialTab());
+    setSelected(readInitialDownloadTabFromUrl());
     setBrowserName(detectBrowserName());
   }, []);
 
+  const handleSelect = (id: DownloadTabId) => {
+    setSelected(id);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `/download?os=${id}`);
+    }
+  };
+
+  const isDesktop = selected === "macos" || selected === "windows" || selected === "linux";
+  const desktopInfo = isDesktop ? SITE.platforms[selected] : null;
+
   return (
-    <section className="site-section" style={{ borderBottom: 0 }}>
-      <div className="site-container" style={{ maxWidth: 880, display: "flex", flexDirection: "column", gap: 28 }}>
-        <header style={{ textAlign: "center" }}>
-          <h1 className="site-h1" style={{ fontSize: "clamp(1.9rem, 3.8vw, 2.75rem)" }}>
+    <div className="pj-site min-h-screen bg-ink text-paper">
+      <div className="relative isolate overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[36rem]"
+        >
+          <LightRays
+            raysOrigin="top-center"
+            raysColor="#FF5A4A"
+            lightSpread={1.0}
+            rayLength={1.4}
+            intensity={0.9}
+          />
+        </div>
+
+        <SiteHeader currentPath="/download" onNavigate={onNavigate} />
+
+        <main className={`${wrap} pb-24 pt-14 text-center sm:pt-20`}>
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">
             Download PDFJutsu
           </h1>
-          <p className="site-lead" style={{ margin: "10px auto 0" }}>
-            Use the instant Web Studio now, or pick your desktop OS or browser.
+          <p className="mx-auto mt-4 max-w-xl text-base text-mist sm:text-lg">
+            Start instantly in your browser, install the MV3 extension, or run the native Desktop app with full local OS font discovery.
           </p>
-        </header>
 
-        {/* Antigravity-Style OS / Platform Tab Bar */}
-        <div className="dl-tabs" role="tablist" aria-label="Choose platform">
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === t.id}
-              className={`dl-tab ${activeTab === t.id ? "is-active" : ""}`}
-              onClick={() => setActiveTab(t.id)}
+          {/* Animate UI Spring-Highlighted Platform Tabs */}
+          <div className="mt-10 flex justify-center">
+            <Tabs value={selected} onValueChange={(v) => handleSelect(v as DownloadTabId)}>
+              <TabsHighlight mode="parent" className="rounded-full bg-white/[0.1] ring-1 ring-vermilion/60">
+                <TabsList
+                  aria-label="Choose platform"
+                  className="inline-flex flex-wrap items-center justify-center gap-1 rounded-2xl border border-white/12 bg-[#121317] p-1.5 sm:rounded-full"
+                >
+                  {TAB_ITEMS.map((tab) => {
+                    const active = tab.id === selected;
+                    return (
+                      <TabsHighlightItem key={tab.id} value={tab.id}>
+                        <TabsTrigger
+                          value={tab.id}
+                          className={`relative z-10 inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold transition-colors sm:text-sm ${
+                            active ? "text-paper" : "text-mist/75 hover:text-paper"
+                          }`}
+                        >
+                          {tab.id === "macos" || tab.id === "windows" || tab.id === "linux" ? (
+                            <OSIcon platform={tab.id} className={`size-4 ${active ? "text-vermilion" : ""}`} />
+                          ) : tab.id === "extension" ? (
+                            <Icon icon={chromeIcon} className={`size-4 ${active ? "text-vermilion" : ""}`} aria-hidden="true" />
+                          ) : (
+                            <Icon icon={globeIcon} className={`size-4 ${active ? "text-vermilion" : ""}`} aria-hidden="true" />
+                          )}
+                          <span>{tab.label}</span>
+                        </TabsTrigger>
+                      </TabsHighlightItem>
+                    );
+                  })}
+                </TabsList>
+              </TabsHighlight>
+            </Tabs>
+          </div>
+
+          {/* Active Selection Spotlight Panel */}
+          <div role="tabpanel" className="mx-auto mt-10 max-w-2xl">
+            <div className="inline-flex items-center justify-center gap-3">
+              <h2 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                {desktopInfo
+                  ? desktopInfo.installerTitle
+                  : selected === "extension"
+                    ? `PDFJutsu for ${browserName}, Chrome, Edge & Firefox`
+                    : "Instant Offline Web Studio"}
+              </h2>
+              <span className="rounded-full border border-white/15 bg-[#141418] px-3 py-1 font-mono text-xs">
+                <ShinyText
+                  text={`v${SITE.version}`}
+                  color="#C9D0D6"
+                  shineColor="#FF5A4A"
+                  speed={3.2}
+                />
+              </span>
+            </div>
+
+            <div className="mt-7 flex flex-wrap justify-center gap-3">
+              <Magnet padding={55} magnetStrength={3.5}>
+                {selected === "web" ? (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("/app")}
+                    className="inline-flex min-h-14 cursor-pointer items-center justify-center gap-2.5 rounded-full bg-vermilion px-9 text-base font-semibold text-ink shadow-[0_12px_32px_-8px_rgba(255,90,74,0.45)] transition-colors hover:bg-paper sm:text-lg"
+                  >
+                    <Icon icon={globeIcon} className="size-5" aria-hidden="true" />
+                    <span>Open Web Studio Now</span>
+                    <Icon icon={arrowUpRightIcon} className="size-4.5" aria-hidden="true" />
+                  </button>
+                ) : selected === "extension" ? (
+                  <a
+                    href={SITE.releasesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-14 items-center justify-center gap-2.5 rounded-full bg-vermilion px-9 text-base font-semibold text-ink shadow-[0_12px_32px_-8px_rgba(255,90,74,0.45)] transition-colors hover:bg-paper sm:text-lg"
+                  >
+                    <Icon
+                      icon={
+                        browserName === "Firefox"
+                          ? firefoxIcon
+                          : browserName === "Edge"
+                            ? edgeIcon
+                            : chromeIcon
+                      }
+                      className="size-5"
+                      aria-hidden="true"
+                    />
+                    <span>Get {browserName} Extension</span>
+                    <Icon icon={downloadIcon} className="size-4.5" aria-hidden="true" />
+                  </a>
+                ) : (
+                  <a
+                    href={desktopInfo!.primaryUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-14 items-center justify-center gap-2.5 rounded-full bg-vermilion px-9 text-base font-semibold text-ink shadow-[0_12px_32px_-8px_rgba(255,90,74,0.45)] transition-colors hover:bg-paper sm:text-lg"
+                  >
+                    <OSIcon platform={selected as PlatformId} className="size-5" />
+                    <span>{desktopInfo!.primaryButtonLabel}</span>
+                    <Icon icon={downloadIcon} className="size-4.5" aria-hidden="true" />
+                  </a>
+                )}
+              </Magnet>
+
+              {selected !== "web" && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate("/app")}
+                  className="inline-flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-7 text-base font-semibold text-paper transition-colors hover:border-vermilion/55 hover:text-vermilion"
+                >
+                  <span>Try Web Studio now</span>
+                  <Icon icon={arrowUpRightIcon} className="size-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            <p className="mx-auto mt-5 max-w-xl text-sm leading-6 text-mist">
+              {desktopInfo
+                ? desktopInfo.requirements
+                : selected === "extension"
+                  ? "Manifest V3 with bundled local PDFium + HarfBuzz WASM. Zero <all_urls> host permissions."
+                  : "Runs completely inside your browser tab via WebAssembly. Works offline once loaded."}
+            </p>
+          </div>
+
+          {/* Detail Cards + All-Platforms Direct Grid */}
+          <div className="mx-auto mt-14 max-w-4xl space-y-5 text-left">
+            {desktopInfo && (
+              <section className="overflow-hidden rounded-3xl border border-white/12 bg-[#131418]">
+                <div className="grid gap-6 p-7 sm:grid-cols-[15rem_1fr] sm:p-9">
+                  <div>
+                    <div className="inline-flex items-center gap-2 text-lg font-semibold text-paper">
+                      <OSIcon platform={selected as PlatformId} className="size-5 text-vermilion" />
+                      <span>{desktopInfo.label}</span>
+                    </div>
+                    <p className="mt-2 font-mono text-xs text-slate">{desktopInfo.installerFormat}</p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <h3 className="text-base font-semibold text-paper">
+                      {desktopInfo.installerTitle}
+                    </h3>
+                    <p className="mt-1.5 text-sm leading-6 text-mist">
+                      {desktopInfo.installerDescription}
+                    </p>
+                    <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs text-jade">
+                      <Icon icon={checkIcon} className="size-3.5" aria-hidden="true" />
+                      <span>{desktopInfo.notes}</span>
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            <section className="grid gap-6 rounded-3xl border border-vermilion/25 bg-[#171213] p-7 sm:grid-cols-[15rem_1fr] sm:p-9">
+              <div>
+                <h3 className="text-lg font-semibold text-vermilion">$0 forever · MIT Core</h3>
+                <p className="mt-1.5 text-xs text-mist/80">No trials. No watermarks.</p>
+              </div>
+              <div className="max-w-lg text-sm leading-6 text-paper/90">
+                Every core capability — 5-tier same-font editing, HarfBuzz Urdu &amp; Arabic RTL shaping, Before/After pixel diff, page organization, and signed-PDF copy protection — runs locally for free across all platforms.
+              </div>
+            </section>
+
+            {/* Crawler-visible direct links for every desktop platform + extension */}
+            <section
+              aria-labelledby="all-platforms-heading"
+              className="rounded-3xl border border-white/12 bg-[#131418] p-7 sm:p-9"
             >
-              <Icon icon={t.icon} width={16} height={16} aria-hidden="true" />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {/* Active Platform Panel */}
-        <div className="dl-panel">
-          {activeTab === "web" && (
-            <>
-              <h2 className="site-h2" style={{ fontSize: "1.4rem" }}>Instant Offline Web Studio</h2>
-              <p className="dl-copy">
-                Zero install required. Open any PDF straight inside your browser tab — everything stays on your computer.
-              </p>
-              <div className="dl-actions">
-                <button type="button" className="pj-btn pj-btn-primary hero-btn" onClick={() => onNavigate("/app")}>
-                  <Icon icon={globeIcon} width={16} height={16} aria-hidden="true" />
-                  Open Web Studio
-                </button>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="all-platforms-heading" className="text-lg font-semibold text-paper">
+                  All desktop &amp; browser packages
+                </h2>
+                <span className="font-mono text-xs text-vermilion">v{SITE.version} · $0</span>
               </div>
-            </>
-          )}
 
-          {activeTab === "macos" && (
-            <>
-              <h2 className="site-h2" style={{ fontSize: "1.4rem" }}>PDFJutsu for macOS</h2>
-              <p className="dl-copy">
-                Reads every font already installed on your Mac for exact same-font matching, opens PDFs directly from Finder, and saves safely offline.
-              </p>
-              <ul className="dl-checks">
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> macOS 11 Big Sur or newer (Apple Silicon &amp; Intel)</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Automatic local Mac font matching</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Version <span className="pj-mono">v0.1.0</span></li>
-              </ul>
-              <div className="dl-actions">
-                <a
-                  href="https://github.com/hashirsajid58200p/pdfjutsu/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pj-btn pj-btn-primary hero-btn"
-                  style={{ textDecoration: "none" }}
-                >
-                  <Icon icon={appleIcon} width={16} height={16} aria-hidden="true" />
-                  Get macOS Installer (.dmg)
-                </a>
-                <button type="button" className="pj-btn hero-btn" onClick={() => onNavigate("/app")}>
-                  Try Web Studio right now
-                </button>
+              <div className="mt-6 grid gap-4 md:grid-cols-3">
+                {DESKTOP_PLATFORMS.map((id) => {
+                  const info = SITE.platforms[id];
+                  return (
+                    <div
+                      key={id}
+                      className="flex flex-col rounded-2xl border border-white/10 bg-white/[0.025] p-5"
+                    >
+                      <div className="flex items-center gap-2 text-base font-semibold text-paper">
+                        <OSIcon platform={id} className="size-4 text-vermilion" />
+                        <span>{info.label}</span>
+                      </div>
+                      <p className="mt-1.5 font-mono text-[11px] text-slate">
+                        {info.installerFormat}
+                      </p>
+                      <p className="mt-2.5 flex-1 text-xs leading-5 text-mist/85">
+                        {info.requirements}
+                      </p>
+                      <a
+                        href={info.primaryUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-4 inline-flex items-center justify-between gap-2 rounded-xl border border-vermilion/35 bg-vermilion/10 px-3.5 py-2 text-xs font-semibold text-vermilion transition-colors hover:bg-vermilion hover:text-ink"
+                      >
+                        <span className="truncate">{info.primaryButtonLabel}</span>
+                        <Icon icon={downloadIcon} className="size-3.5 shrink-0" aria-hidden="true" />
+                      </a>
+                    </div>
+                  );
+                })}
               </div>
-            </>
-          )}
 
-          {activeTab === "windows" && (
-            <>
-              <h2 className="site-h2" style={{ fontSize: "1.4rem" }}>PDFJutsu for Windows</h2>
-              <p className="dl-copy">
-                Matches installed Windows system fonts automatically, integrates with right-click Open With, and saves crash-safe files locally.
-              </p>
-              <ul className="dl-checks">
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Windows 10 &amp; Windows 11 (64-bit)</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Automatic local Windows font matching</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Version <span className="pj-mono">v0.1.0</span></li>
-              </ul>
-              <div className="dl-actions">
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-5 py-4 text-xs text-mist">
+                <span>Want to inspect or build from source locally?</span>
                 <a
-                  href="https://github.com/hashirsajid58200p/pdfjutsu/releases"
+                  href={SITE.repoUrl}
                   target="_blank"
-                  rel="noreferrer"
-                  className="pj-btn pj-btn-primary hero-btn"
-                  style={{ textDecoration: "none" }}
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 font-semibold text-paper transition-colors hover:text-vermilion"
                 >
-                  <Icon icon={windowsIcon} width={15} height={15} aria-hidden="true" />
-                  Get Windows Installer (.exe)
-                </a>
-                <button type="button" className="pj-btn hero-btn" onClick={() => onNavigate("/app")}>
-                  Try Web Studio right now
-                </button>
-              </div>
-            </>
-          )}
-
-          {activeTab === "linux" && (
-            <>
-              <h2 className="site-h2" style={{ fontSize: "1.4rem" }}>PDFJutsu for Linux</h2>
-              <p className="dl-copy">
-                Native desktop app with full local Linux font discovery, PDF file association, and offline safe saving.
-              </p>
-              <ul className="dl-checks">
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Ubuntu / Debian (.deb) &amp; portable AppImage</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Works on Wayland and X11</li>
-                <li><Icon icon={checkCircleIcon} width={16} height={16} /> Version <span className="pj-mono">v0.1.0</span></li>
-              </ul>
-              <div className="dl-actions">
-                <a
-                  href="https://github.com/hashirsajid58200p/pdfjutsu/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pj-btn pj-btn-primary hero-btn"
-                  style={{ textDecoration: "none" }}
-                >
-                  <Icon icon={linuxIcon} width={15} height={15} aria-hidden="true" />
-                  Get Linux Package (.deb / AppImage)
-                </a>
-                <button type="button" className="pj-btn hero-btn" onClick={() => onNavigate("/app")}>
-                  Try Web Studio right now
-                </button>
-              </div>
-            </>
-          )}
-
-          {activeTab === "extension" && (
-            <>
-              <h2 className="site-h2" style={{ fontSize: "1.4rem" }}>PDFJutsu Browser Extension</h2>
-              <p className="dl-copy">
-                Right-click any PDF link or open local files directly inside a private full-tab offline editor in {browserName}, Chrome, Edge, or Firefox.
-              </p>
-              <div className="dl-actions">
-                <a
-                  href="https://github.com/hashirsajid58200p/pdfjutsu/releases"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pj-btn pj-btn-primary hero-btn"
-                  style={{ textDecoration: "none" }}
-                >
-                  <Icon
-                    icon={browserName === "Firefox" ? firefoxIcon : browserName === "Edge" ? edgeIcon : chromeIcon}
-                    width={16}
-                    height={16}
-                    aria-hidden="true"
-                  />
-                  Get for {browserName}
-                </a>
-                <a
-                  href="https://github.com/hashirsajid58200p/pdfjutsu"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="pj-btn hero-btn"
-                  style={{ textDecoration: "none" }}
-                >
-                  <Icon icon={githubIcon} width={16} height={16} aria-hidden="true" />
-                  View Source
+                  <Icon icon={githubIcon} className="size-4" aria-hidden="true" />
+                  <span>View MIT Repository on GitHub</span>
                 </a>
               </div>
-            </>
-          )}
-        </div>
+            </section>
+          </div>
+        </main>
       </div>
-    </section>
+
+      <SiteFooter onNavigate={onNavigate} />
+    </div>
   );
 };

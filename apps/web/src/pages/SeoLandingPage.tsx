@@ -1,7 +1,16 @@
 import React from "react";
-import { Icon } from "@iconify/react";
-import checkCircleIcon from "@iconify-icons/ph/check-circle";
-import type { SeoPageConfig } from "../data/seoPages.js";
+import { Icon } from "@iconify/react/offline";
+import arrowLeftIcon from "@iconify-icons/lucide/arrow-left";
+import arrowUpRightIcon from "@iconify-icons/lucide/arrow-up-right";
+import checkCircle2Icon from "@iconify-icons/lucide/check-circle-2";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/animate-ui/components/radix/accordion";
+import { wrap } from "@/components/SiteChrome";
+import type { SeoPageConfig } from "@/data/seoPages";
 
 export interface SeoLandingPageProps {
   page: SeoPageConfig;
@@ -10,44 +19,63 @@ export interface SeoLandingPageProps {
 
 export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ page, onNavigate }) => {
   return (
-    <article className="site-section" style={{ borderBottom: 0 }}>
-      <div className="site-container" style={{ maxWidth: 820, display: "flex", flexDirection: "column", gap: 28 }}>
-        <header style={{ borderBottom: "1px solid var(--border-hairline)", paddingBottom: 24 }}>
-          <h1 className="site-h1" style={{ fontSize: "clamp(1.85rem, 3.6vw, 2.65rem)" }}>
-            {page.h1}
-          </h1>
-          <p className="site-lead">{page.lead}</p>
-          <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              className="pj-btn pj-btn-primary hero-btn"
-              onClick={() => onNavigate("/app")}
-            >
-              Open Web Studio
-            </button>
-            <button
-              type="button"
-              className="pj-btn hero-btn"
-              onClick={() => onNavigate("/download")}
-            >
-              Download App
-            </button>
-          </div>
-        </header>
+    <article className={`${wrap} max-w-3xl py-16 sm:py-24`}>
+      <a
+        href="/"
+        onClick={(e) => {
+          e.preventDefault();
+          onNavigate("/");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }}
+        className="inline-flex items-center gap-1.5 text-xs font-semibold text-mist transition-colors hover:text-vermilion"
+      >
+        <Icon icon={arrowLeftIcon} className="size-3.5" aria-hidden="true" />
+        <span>Back to PDFJutsu</span>
+      </a>
 
+      <header className="mt-6 border-b border-white/10 pb-8">
+        <span className="inline-block rounded-full border border-vermilion/30 bg-vermilion/10 px-3 py-1 font-mono text-xs font-semibold text-vermilion">
+          Technical Guide
+        </span>
+        <h1 className="mt-4 text-3xl font-semibold leading-[1.08] tracking-tight text-paper sm:text-5xl">
+          {page.h1}
+        </h1>
+        <p className="mt-4 text-base leading-7 text-mist sm:text-lg">{page.lead}</p>
+        <div className="mt-7 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => onNavigate("/app")}
+            className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full bg-vermilion px-7 text-sm font-semibold text-ink transition-colors hover:bg-paper"
+          >
+            <span>Open Web Studio</span>
+            <Icon icon={arrowUpRightIcon} className="size-4" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate("/download")}
+            className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-6 text-sm font-semibold text-paper transition-colors hover:border-vermilion/50 hover:text-vermilion"
+          >
+            <span>Download App</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="mt-10 space-y-10">
         {page.sections.map((sec) => (
-          <section key={sec.heading} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <h2 className="site-h2" style={{ fontSize: "1.35rem", marginBottom: 0 }}>
+          <section key={sec.heading} className="space-y-3">
+            <h2 className="text-xl font-semibold tracking-tight text-paper sm:text-2xl">
               {sec.heading}
             </h2>
-            <p style={{ margin: 0, color: "var(--text-secondary)", lineHeight: 1.65, fontSize: "0.98rem" }}>
-              {sec.body}
-            </p>
+            <p className="text-sm leading-7 text-mist/90 sm:text-base">{sec.body}</p>
             {sec.bullets && (
-              <ul style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
+              <ul className="mt-4 space-y-2.5 rounded-2xl border border-white/10 bg-[#121216] p-5">
                 {sec.bullets.map((b) => (
-                  <li key={b} style={{ display: "flex", alignItems: "flex-start", gap: 8, color: "var(--text-primary)", fontSize: "0.93rem", lineHeight: 1.5 }}>
-                    <Icon icon={checkCircleIcon} width={17} height={17} style={{ color: "var(--status-exact)", flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                  <li key={b} className="flex items-start gap-2.5 text-sm leading-6 text-paper/90">
+                    <Icon
+                      icon={checkCircle2Icon}
+                      className="mt-1 size-4 shrink-0 text-jade"
+                      aria-hidden="true"
+                    />
                     <span>{b}</span>
                   </li>
                 ))}
@@ -57,18 +85,31 @@ export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ page, onNavigate
         ))}
 
         {page.faqs.length > 0 && (
-          <section style={{ marginTop: 8 }}>
-            <h2 className="site-h2" style={{ fontSize: "1.35rem" }}>
+          <section className="border-t border-white/10 pt-8">
+            <h2 className="text-xl font-semibold tracking-tight text-paper sm:text-2xl">
               Questions &amp; answers
             </h2>
-            <div className="faq-list">
-              {page.faqs.map((faq) => (
-                <details key={faq.q} className="faq-item" open>
-                  <summary>{faq.q}</summary>
-                  <p>{faq.a}</p>
-                </details>
+            <Accordion
+              type="single"
+              collapsible
+              defaultValue="faq-0"
+              className="mt-4 w-full"
+            >
+              {page.faqs.map((faq, i) => (
+                <AccordionItem
+                  key={faq.q}
+                  value={`faq-${i}`}
+                  className="border-b border-white/10"
+                >
+                  <AccordionTrigger className="cursor-pointer py-4 text-base font-medium text-paper hover:text-vermilion hover:no-underline [&>svg]:size-5 [&>svg]:text-mist [&[data-state=open]>svg]:text-vermilion">
+                    {faq.q}
+                  </AccordionTrigger>
+                  <AccordionContent className="pb-4 text-sm leading-7 text-mist/85 sm:text-base">
+                    {faq.a}
+                  </AccordionContent>
+                </AccordionItem>
               ))}
-            </div>
+            </Accordion>
           </section>
         )}
       </div>
