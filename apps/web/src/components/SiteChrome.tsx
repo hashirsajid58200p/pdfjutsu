@@ -1,5 +1,8 @@
 import React from "react";
-import { Moon, Sun } from "lucide-react";
+import { Icon } from "@iconify/react";
+import moonIcon from "@iconify-icons/ph/moon";
+import sunIcon from "@iconify-icons/ph/sun";
+import githubIcon from "@iconify-icons/fa6-brands/github";
 import { getResolvedTheme, type ThemePreference } from "@pdfjutsu/ui";
 
 export interface SiteChromeProps {
@@ -29,27 +32,13 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
     <div className="site-shell">
       <header className="site-nav">
         <div className="site-container site-nav-inner">
-          <a
-            href="/"
-            onClick={linkClick("/")}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 9,
-              textDecoration: "none",
-              color: "var(--text-primary)",
-              fontFamily: "var(--font-display)",
-              fontWeight: 700,
-              fontSize: "1.05rem",
-              letterSpacing: "-0.03em",
-            }}
-          >
+          <a href="/" onClick={linkClick("/")} className="site-brand">
             <img
-              src={resolved === "dark" ? "/brand/pdfjutsu-icon-dark.svg" : "/brand/pdfjutsu-icon-light.svg"}
+              src="/brand/pdfjutsu-icon-dark.svg"
               width={28}
               height={28}
-              alt="PDFJutsu icon"
-              style={{ borderRadius: 6 }}
+              alt="PDFJutsu"
+              style={{ borderRadius: 7 }}
             />
             <span>
               PDF<span style={{ color: "var(--accent)" }}>Jutsu</span>
@@ -63,7 +52,7 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
               className="site-link"
               aria-current={currentPath === "/edit-pdf-without-changing-font" ? "page" : undefined}
             >
-              Same-Font Editing
+              Same font
             </a>
             <a
               href="/urdu-arabic-pdf-editor"
@@ -71,15 +60,15 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
               className="site-link"
               aria-current={currentPath === "/urdu-arabic-pdf-editor" ? "page" : undefined}
             >
-              Urdu &amp; Arabic RTL
+              Urdu &amp; Arabic
             </a>
             <a
-              href="/why-does-the-font-change-when-i-edit-a-pdf"
-              onClick={linkClick("/why-does-the-font-change-when-i-edit-a-pdf")}
+              href="/privacy"
+              onClick={linkClick("/privacy")}
               className="site-link"
-              aria-current={currentPath === "/why-does-the-font-change-when-i-edit-a-pdf" ? "page" : undefined}
+              aria-current={currentPath === "/privacy" ? "page" : undefined}
             >
-              Why Fonts Change
+              Privacy
             </a>
             <a
               href="/download"
@@ -92,21 +81,30 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
           </nav>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <a
+              href="https://github.com/hashirsajid58200p/pdfjutsu"
+              target="_blank"
+              rel="noreferrer"
+              className="pj-icon-btn"
+              aria-label="PDFJutsu on GitHub"
+              title="GitHub"
+            >
+              <Icon icon={githubIcon} width={16} height={16} aria-hidden="true" />
+            </a>
             <button
               type="button"
               className="pj-icon-btn"
               onClick={onToggleTheme}
               aria-label={resolved === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             >
-              {resolved === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+              <Icon icon={resolved === "dark" ? sunIcon : moonIcon} width={16} height={16} aria-hidden="true" />
             </button>
             <a
               href="/app"
               onClick={linkClick("/app")}
-              className="pj-btn pj-btn-primary"
-              style={{ textDecoration: "none", minHeight: 38, padding: "0 14px" }}
+              className="pj-btn pj-btn-primary site-nav-cta"
             >
-              Open Offline Studio
+              Open Studio
             </a>
           </div>
         </div>
@@ -117,38 +115,49 @@ export const SiteChrome: React.FC<SiteChromeProps> = ({
       <footer className="site-footer">
         <div className="site-container footer-grid">
           <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <strong style={{ fontFamily: "var(--font-display)", color: "var(--text-primary)", fontSize: "1rem" }}>
-              PDFJutsu
-            </strong>
-            <p style={{ margin: 0, lineHeight: 1.55, maxWidth: "34ch" }}>
-              Free, 100% offline Same-Font PDF Editor for Web, Browser Extension, and Windows/macOS/Linux Desktop. Zero cloud uploads.
+            <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <img
+                src="/brand/pdfjutsu-icon-dark.svg"
+                width={22}
+                height={22}
+                alt=""
+                aria-hidden="true"
+                style={{ borderRadius: 5 }}
+              />
+              <strong style={{ fontFamily: "var(--font-display)", color: "var(--text-primary)", fontSize: "1rem" }}>
+                PDFJutsu
+              </strong>
+            </div>
+            <p style={{ margin: 0, lineHeight: 1.55, maxWidth: "32ch" }}>
+              Edit PDF text in place without losing the original font or layout. Runs on your device with zero uploads.
             </p>
-            <span className="pj-mono" style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>
-              v0.1.0 · MIT Core · pdfjutsu.com
-            </span>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <strong style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>Product</strong>
-            <a href="/app" onClick={linkClick("/app")} className="site-link">Web Studio (/app)</a>
-            <a href="/download" onClick={linkClick("/download")} className="site-link">Desktop &amp; Extensions</a>
-            <a href="/offline-pdf-editor" onClick={linkClick("/offline-pdf-editor")} className="site-link">100% Offline Proof</a>
-            <a href="/privacy" onClick={linkClick("/privacy")} className="site-link">Privacy Policy</a>
+            <a href="/app" onClick={linkClick("/app")} className="site-link">Web Studio</a>
+            <a href="/download" onClick={linkClick("/download")} className="site-link">Download</a>
+            <a href="/offline-pdf-editor" onClick={linkClick("/offline-pdf-editor")} className="site-link">Offline proof</a>
+            <a href="/privacy" onClick={linkClick("/privacy")} className="site-link">Privacy</a>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             <strong style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>Guides</strong>
             <a href="/edit-pdf-without-changing-font" onClick={linkClick("/edit-pdf-without-changing-font")} className="site-link">Edit PDF without changing font</a>
-            <a href="/edit-pdf-same-font" onClick={linkClick("/edit-pdf-same-font")} className="site-link">PDF editor same font</a>
-            <a href="/edit-pdf-without-losing-formatting" onClick={linkClick("/edit-pdf-without-losing-formatting")} className="site-link">Keep PDF formatting</a>
+            <a href="/edit-pdf-same-font" onClick={linkClick("/edit-pdf-same-font")} className="site-link">Same-font PDF editor</a>
             <a href="/why-does-the-font-change-when-i-edit-a-pdf" onClick={linkClick("/why-does-the-font-change-when-i-edit-a-pdf")} className="site-link">Why PDF fonts change</a>
+            <a href="/urdu-arabic-pdf-editor" onClick={linkClick("/urdu-arabic-pdf-editor")} className="site-link">Urdu &amp; Arabic PDF editor</a>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            <strong style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>Scripts &amp; Source</strong>
-            <a href="/urdu-arabic-pdf-editor" onClick={linkClick("/urdu-arabic-pdf-editor")} className="site-link">Urdu &amp; Arabic RTL Editor</a>
-            <a href="https://github.com/hashirsajid58200p/pdfjutsu" target="_blank" rel="noreferrer" className="site-link">GitHub Repository</a>
+            <strong style={{ color: "var(--text-primary)", fontSize: "0.85rem" }}>Community</strong>
+            <a href="https://github.com/hashirsajid58200p/pdfjutsu" target="_blank" rel="noreferrer" className="site-link">GitHub</a>
+            <a href="/edit-pdf-without-losing-formatting" onClick={linkClick("/edit-pdf-without-losing-formatting")} className="site-link">Keep PDF formatting</a>
           </div>
+        </div>
+
+        <div className="site-container footer-wordmark" aria-hidden="true">
+          PDFJutsu
         </div>
       </footer>
     </div>

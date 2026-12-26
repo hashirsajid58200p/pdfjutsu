@@ -22,7 +22,7 @@ async function fetchSample(url: string): Promise<Uint8Array> {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-/** Optional Tier 2 browser Local Font Access API adapter (zero network calls). */
+/** Optional local OS font matching via browser Local Font Access API (zero network calls). */
 function createBrowserLocalFontAdapter(): FontAdapter {
   return {
     async findLocalFont(query) {
@@ -59,25 +59,25 @@ export const WebStudioPage: React.FC<WebStudioPageProps> = ({ onBackHome }) => {
     () => [
       {
         id: "invoice-subset",
-        title: "Business Invoice",
-        subtitle: "Tests subsetted embedded font detection & honest Tier badge",
-        badge: "SUBSET FONT",
+        title: "Client Invoice",
+        subtitle: "Change totals or line items without shifting columns or fonts",
+        badge: "Invoice",
         fileName: "invoice-subset.pdf",
         loadBytes: () => fetchSample("/samples/invoice-subset.pdf"),
       },
       {
         id: "word-business",
-        title: "Operations Memo",
-        subtitle: "Multi-paragraph, two-column layout with embedded sans/serif",
-        badge: "MULTI-COLUMN",
+        title: "Business Memo",
+        subtitle: "Two-column document with headings and body paragraphs",
+        badge: "Document",
         fileName: "word-business.pdf",
         loadBytes: () => fetchSample("/samples/word-business.pdf"),
       },
       {
         id: "urdu-rtl",
-        title: "Urdu RTL Receipt",
-        subtitle: "HarfBuzz cursive joining + mixed LTR PKR numbers",
-        badge: "URDU RTL",
+        title: "Urdu & Arabic Letter",
+        subtitle: "Connected right-to-left script with inline numbers",
+        badge: "Urdu / Arabic",
         fileName: "urdu-rtl.pdf",
         loadBytes: () => fetchSample("/samples/urdu-rtl.pdf"),
       },

@@ -17,6 +17,8 @@
     "build": "tsc -p tsconfig.json --emitDeclarationOnly false --noEmit false"
   },
   "dependencies": {
+    "@iconify-icons/ph": "^2.0.0",
+    "@iconify/react": "^6.0.5",
     "@pdfjutsu/engine": "workspace:*",
     "@pdfjutsu/shared": "workspace:*",
     "lucide-react": "^0.511.0"

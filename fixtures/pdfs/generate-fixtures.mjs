@@ -361,12 +361,12 @@ async function generateUrduRtl() {
   page.drawLine({ start: { x: 48, y: 668 }, end: { x: 548, y: 668 }, thickness: 1, color: rgb(0.84, 0.85, 0.87) });
   drawRightAligned("یہ دستاویز مکمل طور پر آف لائن ترمیم کے لیے تیار کی گئی ہے۔", 634, 14, arabicFont, rgb(0.14, 0.15, 0.18));
   // Draw mixed currency/date line cleanly using Latin font for ASCII & Arabic font for Urdu
-  page.drawText("PKR 45,000  |  25 Dec 2026", { x: 48, y: 600, size: 13.5, font: latinBold, color: rgb(0.82, 0.22, 0.15) });
+  page.drawText("$1,250.00  |  25 Dec 2026", { x: 48, y: 600, size: 13.5, font: latinBold, color: rgb(0.82, 0.22, 0.15) });
   drawRightAligned("کل قابل ادا رقم اور ادائیگی کی تاریخ:", 600, 14, arabicBold, rgb(0.82, 0.22, 0.15));
   drawRightAligned("اصلی فونٹ اور دائیں سے بائیں ترتیب محفوظ رہتی ہے۔", 566, 14, arabicFont, rgb(0.14, 0.15, 0.18));
 
   page.drawRectangle({ x: 48, y: 430, width: 500, height: 96, color: rgb(0.96, 0.96, 0.94), borderColor: rgb(0.84, 0.84, 0.82), borderWidth: 1 });
-  drawRightAligned("گاہک کا نام: حشیر ساجد — لاہور، پاکستان", 494, 13, arabicFont, rgb(0.12, 0.12, 0.14));
+  drawRightAligned("گاہک کا نام: نارتھ ونڈ ٹریڈنگ کمپنی", 494, 13, arabicFont, rgb(0.12, 0.12, 0.14));
   page.drawText("INV-UR-2026-09", { x: 66, y: 460, size: 12, font: latinBold, color: rgb(0.3, 0.32, 0.36) });
   drawRightAligned("رسید نمبر:", 460, 13, arabicFont, rgb(0.3, 0.32, 0.36));
 

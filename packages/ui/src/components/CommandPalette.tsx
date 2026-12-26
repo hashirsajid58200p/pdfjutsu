@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Icon } from "@iconify/react";
+import magnifyingGlassIcon from "@iconify-icons/ph/magnifying-glass";
+import xIcon from "@iconify-icons/ph/x";
 
 export interface CommandItem {
   id: string;
@@ -46,16 +48,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, commands, 
       <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <h1 id="pj-cmd-title" style={{ margin: 0, fontSize: "0.95rem", fontFamily: "var(--font-display)" }}>
-            Command palette
+            Quick actions
           </h1>
-          <button type="button" className="pj-icon-btn" onClick={onClose} aria-label="Close command palette">
-            <X size={16} aria-hidden="true" />
+          <button type="button" className="pj-icon-btn" onClick={onClose} aria-label="Close quick actions">
+            <Icon icon={xIcon} width={16} height={16} aria-hidden="true" />
           </button>
         </div>
 
         <div style={{ position: "relative" }}>
-          <Search
-            size={15}
+          <Icon
+            icon={magnifyingGlassIcon}
+            width={15}
+            height={15}
             aria-hidden="true"
             style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", color: "var(--text-muted)" }}
           />
@@ -64,7 +68,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, commands, 
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command (Save, Diff, Rotate, Upload font...)"
+            placeholder="Search actions (Save, Compare, Rotate, Add font...)"
             className="pj-inline-input"
             style={{ paddingLeft: 32 }}
           />
@@ -103,7 +107,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ open, commands, 
           ))}
           {filtered.length === 0 && (
             <li style={{ padding: "14px 8px", textAlign: "center", color: "var(--text-muted)", fontSize: "0.85rem" }}>
-              No matching commands
+              No matching actions
             </li>
           )}
         </ul>

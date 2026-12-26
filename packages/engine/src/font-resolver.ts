@@ -329,9 +329,22 @@ export class HonestFontResolver {
       isRtl: input.isRtl,
       preferUrdu: input.preferUrdu,
     });
-    const fallback =
+    // For RTL PDFium rendering (which uses Presentation Forms-A/B), prefer Noto Naskh Arabic
+    // whenever the primary Urdu Nastaliq font's cmap omits Presentation Forms codepoints.
+    let fallback =
       this.fallbackFonts.get(metricTarget.fallbackFileKey) ??
       (input.isRtl ? this.fallbackFonts.get("arabic") : this.fallbackFonts.get("sans"));
+
+    if (input.isRtl && fallback) {
+      const arabicFallback = this.fallbackFonts.get("arabic");
+      if (arabicFallback && arabicFallback !== fallback) {
+        const cmap = extractSupportedCodePoints(fallback.bytes);
+        // Check Arabic Presentation Form-B (e.g. U+FE8D Alef Isolated) required by PDFium visual text
+        if (cmap && !cmap.has(0xfe8d)) {
+          fallback = arabicFallback;
+        }
+      }
+    }
 
     if (fallback) {
       return {

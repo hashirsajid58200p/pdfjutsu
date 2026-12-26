@@ -261,7 +261,8 @@ export function shapeRtlText(logicalText: string, fontBytes?: Uint8Array): RtlSh
     };
   }
 
-  const joined = shapeArabicContextualForms(logicalText);
+  const normalized = logicalText.replace(/\s*[\u2013\u2014-]\s*/g, "، ");
+  const joined = shapeArabicContextualForms(normalized);
   const visualJoinedText = reorderBidiVisual(joined, "rtl");
 
   let harfBuzzGlyphs: HarfBuzzShapedGlyph[] = [];

@@ -1,32 +1,30 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Command,
-  Download,
-  FilePlus2,
-  FileText,
-  FolderOpen,
-  Layers,
-  Lock,
-  Moon,
-  PanelLeft,
-  PanelRight,
-  Plus,
-  Redo2,
-  RotateCw,
-  ShieldAlert,
-  SlidersHorizontal,
-  Sun,
-  Trash2,
-  Type,
-  Undo2,
-  Upload,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
+import { Icon } from "@iconify/react";
+import warningIcon from "@iconify-icons/ph/warning";
+import arrowDownIcon from "@iconify-icons/ph/arrow-down";
+import arrowUpIcon from "@iconify-icons/ph/arrow-up";
+import checkIcon from "@iconify-icons/ph/check";
+import commandIcon from "@iconify-icons/ph/command";
+import downloadSimpleIcon from "@iconify-icons/ph/download-simple";
+import filePlusIcon from "@iconify-icons/ph/file-plus";
+import fileTextIcon from "@iconify-icons/ph/file-text";
+import folderOpenIcon from "@iconify-icons/ph/folder-open";
+import stackIcon from "@iconify-icons/ph/stack";
+import lockSimpleIcon from "@iconify-icons/ph/lock-simple";
+import moonIcon from "@iconify-icons/ph/moon";
+import sidebarSimpleIcon from "@iconify-icons/ph/sidebar-simple";
+import plusIcon from "@iconify-icons/ph/plus";
+import arrowUUpRightIcon from "@iconify-icons/ph/arrow-u-up-right";
+import arrowClockwiseIcon from "@iconify-icons/ph/arrow-clockwise";
+import shieldWarningIcon from "@iconify-icons/ph/shield-warning";
+import slidersHorizontalIcon from "@iconify-icons/ph/sliders-horizontal";
+import sunIcon from "@iconify-icons/ph/sun";
+import trashIcon from "@iconify-icons/ph/trash";
+import textAaIcon from "@iconify-icons/ph/text-aa";
+import arrowUUpLeftIcon from "@iconify-icons/ph/arrow-u-up-left";
+import uploadSimpleIcon from "@iconify-icons/ph/upload-simple";
+import magnifyingGlassPlusIcon from "@iconify-icons/ph/magnifying-glass-plus";
+import magnifyingGlassMinusIcon from "@iconify-icons/ph/magnifying-glass-minus";
 import {
   LocalDraftStorageAdapter,
   PdfJutsuEngine,
@@ -173,7 +171,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
 
       {userFonts.length > 0 && (
         <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.75rem" }}>
-          <span style={{ color: "var(--text-muted)" }}>Tier 5 override:</span>
+          <span style={{ color: "var(--text-muted)" }}>Custom font:</span>
           <select
             value={selectedUserFont}
             onChange={(e) => onSelectUserFont(e.target.value)}
@@ -187,7 +185,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
               fontSize: "0.75rem",
             }}
           >
-            <option value="">Auto (Honest 5-Tier Order)</option>
+            <option value="">Auto (match original font)</option>
             {userFonts.map((uf) => (
               <option key={uf.name} value={uf.name}>
                 {uf.name}
@@ -198,8 +196,8 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
       )}
 
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-          {activeDraftIsRtl || selectedObj.isRtl ? "RTL HarfBuzz · Enter to apply" : "Enter to apply · Esc to cancel"}
+        <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+          {activeDraftIsRtl || selectedObj.isRtl ? "Right-to-left ready · Press Enter" : "Press Enter to apply · Esc to cancel"}
         </span>
         <div style={{ display: "flex", gap: 6 }}>
           <button type="button" className="pj-btn" onClick={onCancel}>
@@ -211,7 +209,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
             data-testid="apply-edit-btn"
             onClick={() => onApply(draftText)}
           >
-            <Check size={14} aria-hidden="true" />
+            <Icon icon={checkIcon} width={14} height={14} aria-hidden="true" />
             Apply
           </button>
         </div>
@@ -243,9 +241,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     typeof window !== "undefined" ? readStoredTheme() : "system",
   );
   const [engineReady, setEngineReady] = useState(false);
-  const [busyLabel, setBusyLabel] = useState<string | null>("Initializing local PDFium WASM engine...");
+  const [busyLabel, setBusyLabel] = useState<string | null>("Opening offline studio...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusToast, setStatusToast] = useState<string | null>(null);
+  const [statusToast, setStatusToast] = useState<{ msg: string; undoable?: boolean } | null>(null);
 
   const [docInfo, setDocInfo] = useState<DocumentInspection | null>(null);
   const [docPath, setDocPath] = useState<string | undefined>(undefined);
@@ -269,11 +267,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [canRedo, setCanRedo] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<Array<{ docId: string; meta: Record<string, unknown> }>>([]);
 
-  const notify = useCallback((msg: string) => {
-    setStatusToast(msg);
+  const notify = useCallback((msg: string, undoable = false) => {
+    setStatusToast({ msg, undoable });
     window.setTimeout(() => {
-      setStatusToast((cur) => (cur === msg ? null : cur));
-    }, 3600);
+      setStatusToast((cur) => (cur?.msg === msg ? null : cur));
+    }, 4200);
   }, []);
 
   // Initialize theme + engine + bundled offline Tier 4 fallback fonts
@@ -441,8 +439,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       }, 50);
       notify(
         res.fontReport.tier === 1
-          ? `Edited with original embedded font (${res.fontReport.originalNormalizedFamily})`
-          : `Edited via Tier ${res.fontReport.tier} (${res.fontReport.resolvedFontName})`,
+          ? `Updated with original font (${res.fontReport.originalNormalizedFamily})`
+          : `Updated using close match (${res.fontReport.resolvedFontName})`,
+        true,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Edit failed.");
@@ -733,12 +732,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             onClick={onBackHome}
             title={onBackHome ? "Back to pdfjutsu.com" : "PDFJutsu"}
           >
-            <svg width="22" height="22" viewBox="0 0 512 512" aria-hidden="true">
-              <rect x="24" y="24" width="464" height="464" rx="108" fill="#0B0B0D" />
-              <path d="M144 108H296L368 180V404H144V108Z" fill="#F6F5F0" />
-              <rect x="180" y="220" width="112" height="22" rx="4" fill="#0B0B0D" />
-              <rect x="180" y="264" width="152" height="22" rx="4" fill="#D93829" />
-              <rect x="308" y="328" width="46" height="46" rx="8" fill="#D93829" />
+            <svg width="24" height="24" viewBox="0 0 512 512" aria-hidden="true">
+              <rect x="20" y="20" width="472" height="472" rx="116" fill="#0B0B0D" />
+              <path d="M132 104C132 90.7452 142.745 80 156 80H292L380 168V248L244 384H156C142.745 384 132 373.255 132 360V104Z" fill="#F6F5F0" />
+              <path d="M292 80V152C292 160.837 299.163 168 308 168H380L292 80Z" fill="#CBC7BC" />
+              <path d="M380 286V396C380 415.882 363.882 432 344 432H234L380 286Z" fill="#E84A3A" />
             </svg>
             <span>
               PDF<span style={{ color: "var(--accent)" }}>Jutsu</span>
@@ -754,7 +752,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 aria-pressed={showRail}
                 onClick={() => setShowRail((v) => !v)}
               >
-                <PanelLeft size={16} aria-hidden="true" />
+                <Icon icon={sidebarSimpleIcon} width={17} height={17} aria-hidden="true" />
               </button>
               <span
                 className="pj-mono pj-hide-mobile"
@@ -776,7 +774,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
         <div className="pj-topbar-group">
           <button type="button" className="pj-btn" onClick={() => void handleOpenPicker()} disabled={!engineReady}>
-            <FolderOpen size={14} aria-hidden="true" />
+            <Icon icon={folderOpenIcon} width={15} height={15} aria-hidden="true" />
             <span>Open PDF</span>
           </button>
 
@@ -790,7 +788,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleUndo}
                 title="Undo (⌘Z)"
               >
-                <Undo2 size={16} aria-hidden="true" />
+                <Icon icon={arrowUUpLeftIcon} width={16} height={16} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -800,7 +798,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleRedo}
                 title="Redo (⌘⇧Z)"
               >
-                <Redo2 size={16} aria-hidden="true" />
+                <Icon icon={arrowUUpRightIcon} width={16} height={16} aria-hidden="true" />
               </button>
 
               <button
@@ -809,7 +807,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 aria-label="Zoom out"
                 onClick={() => changeZoom(scale - 0.25)}
               >
-                <ZoomOut size={16} aria-hidden="true" />
+                <Icon icon={magnifyingGlassMinusIcon} width={16} height={16} aria-hidden="true" />
               </button>
               <span className="pj-mono pj-hide-mobile" style={{ fontSize: "0.76rem", minWidth: 42, textAlign: "center" }}>
                 {Math.round(scale * 100)}%
@@ -820,7 +818,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 aria-label="Zoom in"
                 onClick={() => changeZoom(scale + 0.25)}
               >
-                <ZoomIn size={16} aria-hidden="true" />
+                <Icon icon={magnifyingGlassPlusIcon} width={16} height={16} aria-hidden="true" />
               </button>
 
               <button
@@ -834,23 +832,23 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   setShowDiff((v) => !v);
                 }}
               >
-                <SlidersHorizontal size={14} aria-hidden="true" />
+                <Icon icon={slidersHorizontalIcon} width={15} height={15} aria-hidden="true" />
                 <span className="pj-hide-mobile">Before / After</span>
               </button>
 
               <button type="button" className="pj-btn pj-btn-primary" onClick={handleSaveClick}>
-                <Download size={14} aria-hidden="true" />
+                <Icon icon={downloadSimpleIcon} width={15} height={15} aria-hidden="true" />
                 <span>Save PDF</span>
               </button>
 
               <button
                 type="button"
                 className="pj-icon-btn"
-                aria-label="Toggle document inspector"
+                aria-label="Toggle fonts and objects panel"
                 aria-pressed={showInspector}
                 onClick={() => setShowInspector((v) => !v)}
               >
-                <PanelRight size={16} aria-hidden="true" />
+                <Icon icon={textAaIcon} width={16} height={16} aria-hidden="true" />
               </button>
             </>
           )}
@@ -858,11 +856,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           <button
             type="button"
             className="pj-icon-btn"
-            aria-label="Open command palette"
+            aria-label="Open quick actions"
             onClick={() => setCmdOpen(true)}
-            title="Command Palette (⌘K)"
+            title="Quick actions (⌘K)"
           >
-            <Command size={15} aria-hidden="true" />
+            <Icon icon={commandIcon} width={16} height={16} aria-hidden="true" />
           </button>
 
           <button
@@ -871,7 +869,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={() => setThemePref((cur) => toggleNextTheme(cur))}
           >
-            {resolvedTheme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
+            <Icon icon={resolvedTheme === "dark" ? sunIcon : moonIcon} width={16} height={16} aria-hidden="true" />
           </button>
         </div>
       </header>
@@ -880,9 +878,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {docInfo?.hasDigitalSignature && (
         <div className="pj-banner pj-banner-danger" role="status" data-testid="signed-pdf-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <ShieldAlert size={16} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
-            <strong>Digitally Signed PDF:</strong> Editing invalidates cryptographic signatures. Saving defaults to a separate copy (
-            <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>).
+            <Icon icon={shieldWarningIcon} width={17} height={17} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
+            <strong>Signed PDF:</strong> Editing changes the file, so we&apos;ll save a separate copy (
+            <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>) and keep your original intact.
           </span>
         </div>
       )}
@@ -890,12 +888,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {pageInfo?.isScanned && (
         <div className="pj-banner pj-banner-warn" role="status" data-testid="scanned-page-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            <strong>Scanned image-only page:</strong> No selectable text objects exist on page {pageIndex + 1}. Local OCR is planned for Phase 11+; you can place clean overlay text now.
+            <Icon icon={warningIcon} width={17} height={17} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            <strong>Scanned page:</strong> Page {pageIndex + 1} is an image without selectable text. You can place clean text on top.
           </span>
           <button type="button" className="pj-btn" onClick={() => void handleAddScannedOverlay()}>
-            <Plus size={14} aria-hidden="true" />
-            Add Overlay Text
+            <Icon icon={plusIcon} width={14} height={14} aria-hidden="true" />
+            Add text
           </button>
         </div>
       )}
@@ -903,8 +901,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {pageInfo?.hasCMapErrors && !pageInfo.isScanned && (
         <div className="pj-banner pj-banner-warn" role="status">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <AlertTriangle size={15} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            Notice: {pageInfo.cmapErrorCount} glyph(s) on this page use custom ToUnicode/ligature mappings. Untouched lines stay protected when editing.
+            <Icon icon={warningIcon} width={16} height={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            Some characters on this page use custom font encoding. Untouched lines stay protected when you edit.
           </span>
         </div>
       )}
@@ -943,7 +941,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   aria-label="Merge another PDF"
                   onClick={() => mergeInputRef.current?.click()}
                 >
-                  <FilePlus2 size={15} aria-hidden="true" />
+                  <Icon icon={filePlusIcon} width={16} height={16} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -952,7 +950,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   aria-label="Rotate current page 90°"
                   onClick={handleRotatePage}
                 >
-                  <RotateCw size={15} aria-hidden="true" />
+                  <Icon icon={arrowClockwiseIcon} width={16} height={16} aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -982,7 +980,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       refreshPageView(idx, scale, true);
                     }}
                   >
-                    <FileText size={14} aria-hidden="true" />
+                    <Icon icon={fileTextIcon} width={15} height={15} aria-hidden="true" />
                     <span className="pj-mono">Page {idx + 1}</span>
                   </button>
                   <div style={{ display: "flex", gap: 2 }}>
@@ -994,7 +992,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       aria-label={`Move page ${idx + 1} up`}
                       onClick={() => void handleReorderPage(idx, -1)}
                     >
-                      <ArrowUp size={13} aria-hidden="true" />
+                      <Icon icon={arrowUpIcon} width={14} height={14} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1004,7 +1002,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       aria-label={`Move page ${idx + 1} down`}
                       onClick={() => void handleReorderPage(idx, 1)}
                     >
-                      <ArrowDown size={13} aria-hidden="true" />
+                      <Icon icon={arrowDownIcon} width={14} height={14} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -1014,7 +1012,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       aria-label={`Delete page ${idx + 1}`}
                       onClick={() => handleDeletePage(idx)}
                     >
-                      <Trash2 size={13} aria-hidden="true" />
+                      <Icon icon={trashIcon} width={14} height={14} aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -1063,9 +1061,20 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           {!docInfo ? (
             <div className="pj-empty-stage">
               <div className="pj-dropzone" data-dragging={isDragging ? "true" : "false"}>
+                <img
+                  src="/brand/mascot-welcome.png"
+                  width={68}
+                  height={68}
+                  alt=""
+                  aria-hidden="true"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                  }}
+                  style={{ objectFit: "contain", marginBottom: 2 }}
+                />
                 <span className="pj-badge pj-badge-exact">
-                  <Lock size={12} aria-hidden="true" />
-                  100% Offline · {platformLabel} · Zero Cloud Uploads
+                  <Icon icon={lockSimpleIcon} width={13} height={13} aria-hidden="true" />
+                  100% private · {platformLabel} · Files stay on your device
                 </span>
                 <h1
                   style={{
@@ -1078,8 +1087,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 >
                   Drop a PDF to edit text in place
                 </h1>
-                <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.94rem", maxWidth: "48ch" }}>
-                  Click any line directly on the page. Original embedded fonts, spacing, and Urdu/Arabic RTL script stay intact — and you always see exact font status before saving.
+                <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.94rem", maxWidth: "46ch" }}>
+                  Click any line directly on the page and type. Your font, spacing, and Urdu/Arabic layout stay intact before you save.
                 </p>
                 <div style={{ display: "flex", gap: 10, marginTop: 6, flexWrap: "wrap", justifyContent: "center" }}>
                   <button
@@ -1089,8 +1098,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     onClick={() => void handleOpenPicker()}
                     style={{ minHeight: 42, padding: "0 18px", fontSize: "0.9rem" }}
                   >
-                    <FolderOpen size={16} aria-hidden="true" />
-                    Choose local PDF
+                    <Icon icon={folderOpenIcon} width={16} height={16} aria-hidden="true" />
+                    Choose PDF
                   </button>
                   {savedDrafts.length > 0 && (
                     <button
@@ -1108,7 +1117,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         }
                       }}
                     >
-                      Resume last draft ({String(savedDrafts[0]?.meta.fileName || "PDF")})
+                      Resume {String(savedDrafts[0]?.meta.fileName || "last draft")}
                     </button>
                   )}
                 </div>
@@ -1117,8 +1126,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               {samples.length > 0 && (
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: "0.82rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-                      Or try a real PDF right now (runs 100% in your browser)
+                    <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                      Or open a sample PDF right now
                     </span>
                   </div>
                   <div className="pj-sample-grid">
@@ -1232,10 +1241,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
               {/* Subtle Bottom Page Hint */}
               {docInfo && pageInfo && (
                 <div
-                  className="pj-mono"
                   style={{
                     marginTop: 14,
-                    fontSize: "0.74rem",
+                    fontSize: "0.78rem",
                     color: "var(--text-muted)",
                     display: "flex",
                     alignItems: "center",
@@ -1243,11 +1251,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     flexWrap: "wrap",
                   }}
                 >
-                  <span>
-                    Page {pageIndex + 1} / {docInfo.pageCount}
+                  <span className="pj-mono">
+                    Page {pageIndex + 1} of {docInfo.pageCount}
                   </span>
-                  <span>{pageInfo.textObjectCount} editable text runs</span>
-                  <span>Click any text line to edit in place</span>
+                  <span>Click any text on the page to edit</span>
                 </div>
               )}
             </>
@@ -1260,12 +1267,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Type size={14} aria-hidden="true" />
-                  Document Fonts ({docInfo.embeddedFonts.length})
+                  <Icon icon={textAaIcon} width={15} height={15} aria-hidden="true" />
+                  Fonts in this PDF ({docInfo.embeddedFonts.length})
                 </strong>
                 <button type="button" className="pj-btn" style={{ minHeight: 28, fontSize: "0.74rem" }} onClick={() => fontInputRef.current?.click()}>
-                  <Upload size={12} aria-hidden="true" />
-                  Add .ttf
+                  <Icon icon={uploadSimpleIcon} width={13} height={13} aria-hidden="true" />
+                  Add font
                 </button>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1281,8 +1288,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     }}
                   >
                     <div style={{ fontWeight: 600 }}>{f.family}</div>
-                    <div className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                      {f.isEmbedded ? (f.isSubset ? "Embedded subset" : "Embedded full") : "Unembedded"} · w{f.weight}
+                    <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                      {f.isEmbedded ? (f.isSubset ? "Built-in (partial set)" : "Built-in (complete)") : "Not included"}
                     </div>
                   </div>
                 ))}
@@ -1292,8 +1299,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             {pageInfo && (
               <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Layers size={14} aria-hidden="true" />
-                  Images &amp; Shapes ({pageInfo.nonTextObjects.length})
+                  <Icon icon={stackIcon} width={15} height={15} aria-hidden="true" />
+                  Images &amp; shapes ({pageInfo.nonTextObjects.length})
                 </strong>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 240, overflowY: "auto" }}>
                   {pageInfo.nonTextObjects.slice(0, 15).map((item) => (
@@ -1322,10 +1329,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           if (!engineRef.current) return;
                           engineRef.current.deleteObject(pageIndex, item.objectIndex);
                           refreshPageView(pageIndex, scale);
-                          notify(`Deleted ${item.kind} #${item.objectIndex}`);
+                          notify(`Removed ${item.kind} #${item.objectIndex}`, true);
                         }}
                       >
-                        <Trash2 size={13} aria-hidden="true" />
+                        <Icon icon={trashIcon} width={14} height={14} aria-hidden="true" />
                       </button>
                     </div>
                   ))}
@@ -1336,7 +1343,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         )}
       </div>
 
-      {/* Transient Non-Intrusive Status Toast */}
+      {/* Sonner-Style Bottom-Right Status Toast with Undo */}
       {statusToast && (
         <div
           role="status"
@@ -1350,12 +1357,28 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             color: "var(--text-primary)",
             border: "1px solid var(--border-strong)",
             borderRadius: "var(--radius-md)",
-            padding: "9px 14px",
+            padding: "9px 12px 9px 14px",
             fontSize: "0.82rem",
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 10,
             boxShadow: "0 12px 32px rgba(0,0,0,0.22)",
           }}
         >
-          {statusToast}
+          <span>{statusToast.msg}</span>
+          {statusToast.undoable && canUndo && (
+            <button
+              type="button"
+              className="pj-btn"
+              style={{ minHeight: 28, padding: "0 10px", fontSize: "0.76rem", fontWeight: 600 }}
+              onClick={() => {
+                handleUndo();
+                setStatusToast(null);
+              }}
+            >
+              Undo
+            </button>
+          )}
         </div>
       )}
 
@@ -1363,11 +1386,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       <dialog ref={signedDialogRef} aria-labelledby="pj-signed-title">
         <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
           <h1 id="pj-signed-title" style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", display: "flex", alignItems: "center", gap: 8 }}>
-            <ShieldAlert size={20} style={{ color: "var(--status-danger)" }} aria-hidden="true" />
-            Save Edited Copy of Signed PDF?
+            <Icon icon={shieldWarningIcon} width={20} height={20} style={{ color: "var(--status-danger)" }} aria-hidden="true" />
+            Save a separate copy?
           </h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>
-            This document contains a cryptographic digital signature. Modifying its bytes invalidates the original signature. PDFJutsu recommends saving a separate copy so your signed original remains untouched.
+            This PDF has a digital signature. Saving directly over it breaks the signature, so we recommend saving a separate copy and keeping your signed original untouched.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
             <button

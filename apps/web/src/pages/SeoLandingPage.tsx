@@ -1,5 +1,6 @@
 import React from "react";
-import { CheckCircle2 } from "lucide-react";
+import { Icon } from "@iconify/react";
+import checkCircleIcon from "@iconify-icons/ph/check-circle";
 import type { SeoPageConfig } from "../data/seoPages.js";
 
 export interface SeoLandingPageProps {
@@ -10,28 +11,26 @@ export interface SeoLandingPageProps {
 export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ page, onNavigate }) => {
   return (
     <article className="site-section" style={{ borderBottom: 0 }}>
-      <div className="site-container" style={{ maxWidth: 860, display: "flex", flexDirection: "column", gap: 28 }}>
+      <div className="site-container" style={{ maxWidth: 820, display: "flex", flexDirection: "column", gap: 28 }}>
         <header style={{ borderBottom: "1px solid var(--border-hairline)", paddingBottom: 24 }}>
-          <h1 className="site-h1" style={{ fontSize: "clamp(1.85rem, 3.6vw, 2.75rem)" }}>
+          <h1 className="site-h1" style={{ fontSize: "clamp(1.85rem, 3.6vw, 2.65rem)" }}>
             {page.h1}
           </h1>
           <p className="site-lead">{page.lead}</p>
           <div style={{ display: "flex", gap: 10, marginTop: 20, flexWrap: "wrap" }}>
             <button
               type="button"
-              className="pj-btn pj-btn-primary"
-              style={{ minHeight: 42, padding: "0 18px" }}
+              className="pj-btn pj-btn-primary hero-btn"
               onClick={() => onNavigate("/app")}
             >
-              Try Free Offline Studio Now
+              Open Web Studio
             </button>
             <button
               type="button"
-              className="pj-btn"
-              style={{ minHeight: 42, padding: "0 16px" }}
+              className="pj-btn hero-btn"
               onClick={() => onNavigate("/download")}
             >
-              Download Desktop App
+              Download App
             </button>
           </div>
         </header>
@@ -48,7 +47,7 @@ export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ page, onNavigate
               <ul style={{ margin: "6px 0 0", paddingLeft: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 8 }}>
                 {sec.bullets.map((b) => (
                   <li key={b} style={{ display: "flex", alignItems: "flex-start", gap: 8, color: "var(--text-primary)", fontSize: "0.93rem", lineHeight: 1.5 }}>
-                    <CheckCircle2 size={16} style={{ color: "var(--status-exact)", flexShrink: 0, marginTop: 3 }} aria-hidden="true" />
+                    <Icon icon={checkCircleIcon} width={17} height={17} style={{ color: "var(--status-exact)", flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
                     <span>{b}</span>
                   </li>
                 ))}

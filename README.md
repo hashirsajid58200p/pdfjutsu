@@ -21,12 +21,17 @@
 
 ## Visual Previews (Real Local Captures)
 
-![PDFJutsu Dark-Mode Landing Page & Interactive Same-Font Demo](./docs/screens/landing-dark.png)
+![PDFJutsu — Same font, zero uploads](./apps/web/public/og-image.png)
 
-| In-Place Edit + Honest Tier Font Badge | Before / After Split-Slider Diff (`0.00%` Outside Drift) |
+| In-Place Same-Font Editing | Before / After Proof (`0.00%` Outside Drift) |
 | :---: | :---: |
-| <img src="./docs/screens/studio-edited.png" width="440" alt="In-place invoice edit with honest Tier 4 font status badge" /> | <img src="./docs/screens/studio-diff.png" width="440" alt="Before and After split-slider proof showing 0.00% outside pixel drift" /> |
-| *Detects missing subset glyphs and reports exact font status* | *Proves untouched regions stay pixel-identical on save* |
+| <img src="./docs/store/screenshots/01-overview-1280x800.png" width="440" alt="In-place invoice edit with honest font status" /> | <img src="./docs/store/screenshots/02-before-after-1280x800.png" width="440" alt="Before and After split-slider proof showing 0.00% outside pixel drift" /> |
+| *Click any line directly on the PDF and edit in place* | *Verify untouched regions stayed pixel-identical before saving* |
+
+| Urdu & Arabic RTL Support | Fonts & Page Organizer |
+| :---: | :---: |
+| <img src="./docs/store/screenshots/03-rtl-1280x800.png" width="440" alt="Connected Urdu and Arabic right-to-left editing" /> | <img src="./docs/store/screenshots/04-inspector-1280x800.png" width="440" alt="Inspect built-in fonts and organize PDF pages offline" /> |
+| *Connected right-to-left letters with intact numbers* | *Upload custom .ttf/.otf fonts, rotate, reorder, or merge* |
 
 ---
 

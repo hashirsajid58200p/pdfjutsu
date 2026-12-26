@@ -1,212 +1,398 @@
-import React from "react";
-import { Check, Globe, Laptop, Puzzle, ShieldCheck, X } from "lucide-react";
-import { InteractiveHeroDemo } from "../components/InteractiveHeroDemo.js";
+import React, { useEffect, useState } from "react";
+import { Icon } from "@iconify/react";
+import textAaIcon from "@iconify-icons/ph/text-aa";
+import slidersHorizontalIcon from "@iconify-icons/ph/sliders-horizontal";
+import translateIcon from "@iconify-icons/ph/translate";
+import uploadSimpleIcon from "@iconify-icons/ph/upload-simple";
+import lockSimpleIcon from "@iconify-icons/ph/lock-simple";
+import shieldCheckIcon from "@iconify-icons/ph/shield-check";
+import eyeIcon from "@iconify-icons/ph/eye";
+import checkCircleIcon from "@iconify-icons/ph/check-circle";
+import globeIcon from "@iconify-icons/ph/globe";
+import appleIcon from "@iconify-icons/fa6-brands/apple";
+import windowsIcon from "@iconify-icons/fa6-brands/windows";
+import linuxIcon from "@iconify-icons/fa6-brands/linux";
+import chromeIcon from "@iconify-icons/fa6-brands/chrome";
+import edgeIcon from "@iconify-icons/fa6-brands/edge";
+import firefoxIcon from "@iconify-icons/fa6-brands/firefox-browser";
+import githubIcon from "@iconify-icons/fa6-brands/github";
+import DotGrid from "../components/reactbits/DotGrid.js";
+import BlurText from "../components/reactbits/BlurText.js";
+import Magnet from "../components/reactbits/Magnet.js";
+import ClickSpark from "../components/reactbits/ClickSpark.js";
+import { RealShowcase } from "../components/RealShowcase.js";
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
 }
 
-const FONT_TIERS = [
-  {
-    tier: "TIER 1",
-    name: "Embedded PDF Font",
-    detail: "Used directly in place whenever every character you type exists inside the PDF's embedded font.",
-  },
-  {
-    tier: "TIER 2",
-    name: "Local OS Font",
-    detail: "Matches fonts already installed on Windows, macOS, or Linux via native Rust font scanning (Desktop) or Local Font Access API.",
-  },
-  {
-    tier: "TIER 3",
-    name: "Offline Cached Open Font",
-    detail: "Reuses open-source families stored locally in IndexedDB/OPFS on your device with zero uploads.",
-  },
-  {
-    tier: "TIER 4",
-    name: "Metric-Compatible Free Font",
-    detail: "Matches exact character advance widths (Liberation Sans/Serif/Mono, Noto Naskh/Nastaliq) so layout never shifts.",
-  },
-  {
-    tier: "TIER 5",
-    name: "Your Own .ttf / .otf File",
-    detail: "Drop any custom brand font directly into the inspector for instant exact rendering — stays strictly on your machine.",
-  },
-];
+type DetectedOs = "macos" | "windows" | "linux";
 
-const COMPARISON_ROWS = [
-  { name: "PDFJutsu", free: "Yes (Core Free)", font: "Honest 5-Tier Badge", rtl: "HarfBuzz + BiDi", offline: "100% On-Device", diff: "Built-In Split Diff", highlight: true },
-  { name: "Adobe Acrobat Pro", free: "Paid Subscription", font: "Silent Fallback", rtl: "Often Broken / Reversed", offline: "Desktop Only", diff: "Paid Add-On" },
-  { name: "Sejda", free: "3 Tasks/Day Limit", font: "Cloud Substitute", rtl: "Limited", offline: "Cloud Upload Default", diff: "No" },
-  { name: "Foxit PDF Editor", free: "Paid License", font: "Silent Fallback", rtl: "Partial", offline: "Desktop Only", diff: "Paid" },
-  { name: "iLovePDF / Smallpdf", free: "Paywalled Edit", font: "Whiteout / Overlay", rtl: "Broken Joining", offline: "Cloud Upload Required", diff: "No" },
-  { name: "PDFgear", free: "Free Closed", font: "Silent Fallback", rtl: "Partial", offline: "Desktop Only", diff: "No" },
-];
+function detectClientOs(): DetectedOs {
+  if (typeof navigator === "undefined") return "windows";
+  const ua = `${navigator.userAgent} ${navigator.platform}`.toLowerCase();
+  if (ua.includes("mac")) return "macos";
+  if (ua.includes("linux")) return "linux";
+  return "windows";
+}
+
+const OS_META: Record<DetectedOs, { label: string; icon: typeof appleIcon }> = {
+  macos: { label: "Download for macOS", icon: appleIcon },
+  windows: { label: "Download for Windows", icon: windowsIcon },
+  linux: { label: "Download for Linux", icon: linuxIcon },
+};
+
+const STUDIO_SCREENS = [
+  {
+    id: "edit",
+    label: "Edit in place",
+    src: "/media/studio-edit.webp",
+    caption: "Click any line directly on the PDF and edit with live font status.",
+  },
+  {
+    id: "diff",
+    label: "Before / After",
+    src: "/media/studio-diff.webp",
+    caption: "Drag across the page to verify untouched lines never shifted.",
+  },
+  {
+    id: "inspector",
+    label: "Fonts & pages",
+    src: "/media/studio-inspector.webp",
+    caption: "Inspect built-in fonts, upload your own font file, or reorder pages.",
+  },
+  {
+    id: "rtl",
+    label: "Urdu & Arabic",
+    src: "/media/studio-rtl.webp",
+    caption: "Right-to-left letters stay joined with mixed numbers in proper order.",
+  },
+  {
+    id: "empty",
+    label: "Clean start",
+    src: "/media/studio-empty.webp",
+    caption: "Drop any PDF or open a sample immediately — no account required.",
+  },
+] as const;
 
 const HOME_FAQS = [
   {
-    q: "Does PDFJutsu upload my PDF files to a cloud server?",
-    a: "Never. PDFJutsu executes PDFium WebAssembly and HarfBuzz WebAssembly directly inside your browser, extension, or native Desktop app. Open DevTools Network tab to confirm zero outbound file requests.",
+    q: "Does PDFJutsu upload my PDF anywhere?",
+    a: "No. Everything runs directly on your device inside the browser tab, extension, or desktop app. Your documents never touch an external server.",
   },
   {
-    q: "Why does the font change when I edit a PDF in other editors?",
-    a: "Most PDFs embed only a subset of glyphs originally used in the file. When you type a missing character, other editors silently swap the line to Arial or Helvetica. PDFJutsu checks embedded glyph coverage first and shows exact font tier status transparently.",
+    q: "Why do other editors change the font when I edit a PDF?",
+    a: "Most PDFs only store the specific letters already used in the document. When you type a letter that wasn't stored, typical editors quietly switch the line to Arial or Times. PDFJutsu keeps the original font whenever possible and tells you clearly if a spacing-matched font is used.",
   },
   {
-    q: "Does PDFJutsu fix broken or reversed Urdu and Arabic text?",
-    a: "Yes. PDFJutsu runs HarfBuzz OpenType shaping and Unicode UAX #9 BiDi locally so cursive Urdu & Arabic letters join properly, Lam-Alef ligatures stay intact, and inline English/digits stay in natural left-to-right order.",
+    q: "Does Urdu and Arabic text stay connected?",
+    a: "Yes. Urdu and Arabic lines stay joined right-to-left while numbers and English words inside the same line keep their natural order.",
   },
   {
-    q: "What happens if I open a scanned or digitally signed PDF?",
-    a: "Scanned image-only pages are detected automatically and offered honest overlay text mode (local OCR is planned for Phase 11+). Digitally signed PDFs display a clear warning and default to saving a separate edited copy so the signed original is never overwritten.",
+    q: "What happens if I open a scanned or signed PDF?",
+    a: "Scanned image-only pages let you place clean text on top instead of breaking the scan. Signed PDFs warn you upfront and save a separate edited copy so your original signature stays intact.",
   },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
+  const [os, setOs] = useState<DetectedOs>("windows");
+  const [activeScreen, setActiveScreen] = useState<(typeof STUDIO_SCREENS)[number]["id"]>("edit");
+  const [isDark, setIsDark] = useState(false);
+
+  useEffect(() => {
+    setOs(detectClientOs());
+    const syncTheme = () => {
+      const attr = document.documentElement.getAttribute("data-theme");
+      if (attr === "dark" || attr === "light") {
+        setIsDark(attr === "dark");
+      } else {
+        setIsDark(window.matchMedia("(prefers-color-scheme: dark)").matches);
+      }
+    };
+    syncTheme();
+    const obs = new MutationObserver(syncTheme);
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => obs.disconnect();
+  }, []);
+
+  const osCta = OS_META[os];
+  const currentScreen = STUDIO_SCREENS.find((s) => s.id === activeScreen) ?? STUDIO_SCREENS[0];
+
   return (
-    <>
-      {/* 1. Asymmetric Precision Hero + Real Interactive Demo */}
+    <ClickSpark sparkColor={isDark ? "#E84A3A" : "#C83223"} sparkSize={9} sparkRadius={16} sparkCount={7} duration={360}>
+      {/* 1. Centered Precision Hero with Official React Bits DotGrid + Real Studio Showcase */}
       <section className="site-hero">
-        <div className="site-container site-hero-grid">
-          <div>
+        <div className="hero-bg-layer" aria-hidden="true">
+          <DotGrid
+            dotSize={3.5}
+            gap={26}
+            baseColor={isDark ? "#2A2A32" : "#D6D3C9"}
+            activeColor={isDark ? "#E84A3A" : "#C83223"}
+            proximity={110}
+            strength={0.4}
+            opacity={isDark ? 0.55 : 0.72}
+            intro={false}
+          />
+        </div>
+
+        <div className="site-container hero-centered">
+          <div className="hero-title-wrap">
             <h1 className="site-h1">
-              Edit PDF without changing font or format — free &amp; 100% offline.
+              <BlurText
+                text="Edit PDFs without changing the font."
+                delay={45}
+                animateBy="words"
+                direction="top"
+                className="hero-blur-h1"
+              />
             </h1>
-            <p className="site-lead">
-              Click any text line directly on the page and type in place. PDFJutsu preserves embedded fonts, spacing, vector shapes, and connected Urdu/Arabic RTL script — with zero cloud uploads and zero silent font swaps.
-            </p>
-            <div style={{ display: "flex", gap: 10, marginTop: 24, flexWrap: "wrap" }}>
+          </div>
+
+          <p className="site-lead hero-lead">
+            Click any line directly on the page and type. Keep original fonts, spacing, and Urdu or Arabic layout intact — 100% offline on your device.
+          </p>
+
+          <div className="hero-actions">
+            <Magnet padding={40} magnetStrength={5}>
               <button
                 type="button"
-                className="pj-btn pj-btn-primary"
-                style={{ minHeight: 44, padding: "0 20px", fontSize: "0.94rem" }}
+                className="pj-btn pj-btn-primary hero-btn"
                 onClick={() => onNavigate("/app")}
               >
-                Open Offline Web Studio
+                Open Web Studio
               </button>
-              <button
-                type="button"
-                className="pj-btn"
-                style={{ minHeight: 44, padding: "0 18px", fontSize: "0.94rem" }}
-                onClick={() => onNavigate("/download")}
-              >
-                Desktop &amp; Browser Extension
-              </button>
-            </div>
-            <p className="pj-mono" style={{ marginTop: 14, fontSize: "0.78rem", color: "var(--text-muted)" }}>
-              Zero signups · Zero watermarks · Windows, macOS, Linux, Chrome, Edge &amp; Firefox
-            </p>
+            </Magnet>
+            <button
+              type="button"
+              className="pj-btn hero-btn"
+              onClick={() => onNavigate("/download")}
+            >
+              <Icon icon={osCta.icon} width={16} height={16} aria-hidden="true" />
+              {osCta.label}
+            </button>
           </div>
 
-          <InteractiveHeroDemo onLaunchStudio={() => onNavigate("/app")} />
+          <RealShowcase />
+
+          {/* Clean Platform Compatibility Strip */}
+          <div className="platform-strip" aria-label="Supported platforms">
+            <span className="platform-strip-label">Works offline everywhere</span>
+            <div className="platform-strip-pills">
+              <span className="platform-pill">
+                <Icon icon={globeIcon} width={15} height={15} aria-hidden="true" /> Web
+              </span>
+              <span className="platform-pill">
+                <Icon icon={windowsIcon} width={14} height={14} aria-hidden="true" /> Windows
+              </span>
+              <span className="platform-pill">
+                <Icon icon={appleIcon} width={15} height={15} aria-hidden="true" /> macOS
+              </span>
+              <span className="platform-pill">
+                <Icon icon={linuxIcon} width={15} height={15} aria-hidden="true" /> Linux
+              </span>
+              <span className="platform-pill">
+                <Icon icon={chromeIcon} width={15} height={15} aria-hidden="true" /> Chrome
+              </span>
+              <span className="platform-pill">
+                <Icon icon={edgeIcon} width={15} height={15} aria-hidden="true" /> Edge
+              </span>
+              <span className="platform-pill">
+                <Icon icon={firefoxIcon} width={15} height={15} aria-hidden="true" /> Firefox
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* 2. Honest 5-Tier Font Order */}
+      {/* 2. Editorial Split #1 — Honest Same-Font Editing */}
       <section className="site-section">
-        <div className="site-container">
-          <h2 className="site-h2">Never silently substitutes a font</h2>
-          <p className="site-lead" style={{ marginTop: 0, marginBottom: 24 }}>
-            Whenever Tier 1 embedded glyphs cannot cover a newly typed character, PDFJutsu follows a strict five-tier resolution ladder and shows the exact <code className="pj-mono">Original -&gt; Active Font</code> badge next to your cursor.
-          </p>
-          <div className="tier-list">
-            {FONT_TIERS.map((t) => (
-              <div key={t.tier} className="tier-row">
-                <span className="pj-mono" style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--accent)" }}>
-                  {t.tier}
+        <div className="site-container editorial-split">
+          <div className="editorial-art">
+            <img
+              src="/brand/illustration-same-font.svg"
+              width={640}
+              height={480}
+              alt="Illustration of same-font baseline alignment in PDFJutsu"
+              loading="lazy"
+            />
+          </div>
+
+          <div className="editorial-copy">
+            <h2 className="site-h2">Built to keep your font</h2>
+            <ul className="feature-rows">
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={textAaIcon} width={18} height={18} aria-hidden="true" />
                 </span>
-                <strong style={{ fontFamily: "var(--font-display)", fontSize: "0.98rem" }}>{t.name}</strong>
-                <span style={{ color: "var(--text-secondary)", fontSize: "0.9rem", lineHeight: 1.55 }}>{t.detail}</span>
-              </div>
+                <div>
+                  <strong>Original font first</strong>
+                  <p>Reuses the PDF&apos;s built-in font or matches fonts installed on your computer.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={eyeIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Never hides a font swap</strong>
+                  <p>Always shows the exact font status next to the line you are editing.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={translateIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Urdu &amp; Arabic stay joined</strong>
+                  <p>Right-to-left script shapes naturally alongside inline numbers and English.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={uploadSimpleIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Drop your own font anytime</strong>
+                  <p>Add any local .ttf or .otf file in one click when you need a custom brand font.</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Editorial Split #2 — Private on Your Device */}
+      <section className="site-section site-section-alt">
+        <div className="site-container editorial-split editorial-split-reverse">
+          <div className="editorial-copy">
+            <h2 className="site-h2">Private on your device</h2>
+            <ul className="feature-rows">
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={lockSimpleIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Zero cloud uploads</strong>
+                  <p>Invoices, contracts, and forms stay on your computer from open to save.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={slidersHorizontalIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Built-in Before / After proof</strong>
+                  <p>Slide across the page before saving to verify nothing outside your edit moved.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={shieldCheckIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>Signed PDFs stay safe</strong>
+                  <p>Detects digital signatures automatically and saves edits to a separate copy.</p>
+                </div>
+              </li>
+              <li>
+                <span className="feature-icon">
+                  <Icon icon={checkCircleIcon} width={18} height={18} aria-hidden="true" />
+                </span>
+                <div>
+                  <strong>No accounts, no watermarks</strong>
+                  <p>Open a file, fix the typo, and save a clean PDF in seconds.</p>
+                </div>
+              </li>
+            </ul>
+
+            <div className="inline-guide-links">
+              <a
+                href="/privacy"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate("/privacy");
+                }}
+              >
+                Privacy policy
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/why-does-the-font-change-when-i-edit-a-pdf"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate("/why-does-the-font-change-when-i-edit-a-pdf");
+                }}
+              >
+                Why PDF fonts change
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href="/offline-pdf-editor"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate("/offline-pdf-editor");
+                }}
+              >
+                Offline verification
+              </a>
+            </div>
+          </div>
+
+          <div className="editorial-art">
+            <img
+              src="/brand/illustration-offline-vault.svg"
+              width={640}
+              height={480}
+              alt="Illustration of PDFJutsu keeping documents locked offline on your device"
+              loading="lazy"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Real Captured Studio Screens Switcher */}
+      <section className="site-section">
+        <div className="site-container" style={{ textAlign: "center" }}>
+          <h2 className="site-h2">Simple inside, too</h2>
+          <p className="site-lead" style={{ margin: "6px auto 22px" }}>
+            Click through real screens from PDFJutsu Studio.
+          </p>
+
+          <div className="showcase-tabs" role="tablist" aria-label="Studio screens" style={{ marginBottom: 20 }}>
+            {STUDIO_SCREENS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                role="tab"
+                aria-selected={activeScreen === s.id}
+                className={`showcase-tab ${activeScreen === s.id ? "is-active" : ""}`}
+                onClick={() => setActiveScreen(s.id)}
+              >
+                {s.label}
+              </button>
             ))}
           </div>
-        </div>
-      </section>
 
-      {/* 3. Factual Comparison Table */}
-      <section className="site-section">
-        <div className="site-container">
-          <h2 className="site-h2">How PDFJutsu compares honestly</h2>
-          <p className="site-lead" style={{ marginTop: 0, marginBottom: 24 }}>
-            Built specifically to fix the four places where existing PDF editors frustrate everyday users: silent font swaps, broken RTL scripts, cloud upload privacy risks, and paywalled text edits.
-          </p>
-          <div className="table-scroll">
-            <table className="compare-table">
-              <thead>
-                <tr>
-                  <th>Editor</th>
-                  <th>Core Text Editing</th>
-                  <th>Font Handling</th>
-                  <th>Urdu / Arabic RTL</th>
-                  <th>Privacy / Offline</th>
-                  <th>Before / After Proof</th>
-                </tr>
-              </thead>
-              <tbody>
-                {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.name} className={row.highlight ? "compare-highlight" : undefined}>
-                    <td style={{ fontFamily: "var(--font-display)", fontWeight: 700 }}>{row.name}</td>
-                    <td>{row.free}</td>
-                    <td>{row.font}</td>
-                    <td>{row.rtl}</td>
-                    <td>{row.offline}</td>
-                    <td>{row.diff}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="studio-gallery-frame">
+            <img
+              src={currentScreen.src}
+              alt={currentScreen.caption}
+              width={1280}
+              height={800}
+            />
           </div>
-        </div>
-      </section>
-
-      {/* 4. Cross-Platform Strip */}
-      <section className="site-section">
-        <div className="site-container">
-          <h2 className="site-h2">One local engine across Web, Extension, and Desktop</h2>
-          <p className="site-lead" style={{ marginTop: 0, marginBottom: 24 }}>
-            Use the instant zero-install Web Studio, edit browser PDFs directly with the MV3 Extension, or install the native Desktop app to unlock full local OS system font discovery.
+          <p className="compare-caption" style={{ marginTop: 14 }}>
+            {currentScreen.caption}
           </p>
-          <div className="platform-grid">
-            <article className="platform-card">
-              <Globe size={20} style={{ color: "var(--accent)" }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.1rem" }}>Web Studio</h3>
-              <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.55, flex: 1 }}>
-                Runs PDFium + HarfBuzz WebAssembly directly in your tab. Try bundled Invoice, Business Memo, and Urdu RTL samples immediately.
-              </p>
-              <button type="button" className="pj-btn pj-btn-primary" onClick={() => onNavigate("/app")}>
-                Launch /app
-              </button>
-            </article>
-
-            <article className="platform-card">
-              <Puzzle size={20} style={{ color: "var(--accent)" }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.1rem" }}>Browser Extension</h3>
-              <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.55, flex: 1 }}>
-                Chrome, Edge, and Firefox Manifest V3. Right-click any PDF link or open local files straight into an offline full-tab workspace.
-              </p>
-              <button type="button" className="pj-btn" onClick={() => onNavigate("/download")}>
-                Extension Builds
-              </button>
-            </article>
-
-            <article className="platform-card">
-              <Laptop size={20} style={{ color: "var(--accent)" }} aria-hidden="true" />
-              <h3 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.1rem" }}>Desktop App (Win / Mac / Linux)</h3>
-              <p style={{ margin: 0, fontSize: "0.88rem", color: "var(--text-secondary)", lineHeight: 1.55, flex: 1 }}>
-                Tauri v2 + Rust native core scans every installed OS font for Tier 2 exact font matching and writes atomic crash-safe saves.
-              </p>
-              <button type="button" className="pj-btn" onClick={() => onNavigate("/download")}>
-                Desktop Downloads
-              </button>
-            </article>
-          </div>
         </div>
       </section>
 
-      {/* 5. Accessible Native FAQ */}
-      <section className="site-section" style={{ borderBottom: 0 }}>
-        <div className="site-container" style={{ maxWidth: 840 }}>
-          <h2 className="site-h2">Frequently asked questions</h2>
+      {/* 5. Minimal Human FAQ */}
+      <section className="site-section">
+        <div className="site-container" style={{ maxWidth: 780 }}>
+          <h2 className="site-h2" style={{ textAlign: "center", marginBottom: 24 }}>
+            Questions
+          </h2>
           <div className="faq-list">
             {HOME_FAQS.map((item) => (
               <details key={item.q} className="faq-item">
@@ -215,44 +401,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               </details>
             ))}
           </div>
+        </div>
+      </section>
 
-          <div
-            style={{
-              marginTop: 40,
-              padding: "24px 24px",
-              borderRadius: "var(--radius-md)",
-              border: "1px solid var(--border-strong)",
-              background: "var(--bg-surface)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 16,
-              flexWrap: "wrap",
-            }}
-          >
-            <div>
-              <strong style={{ fontFamily: "var(--font-display)", fontSize: "1.1rem", display: "flex", alignItems: "center", gap: 8 }}>
-                <ShieldCheck size={18} style={{ color: "var(--status-exact)" }} aria-hidden="true" />
-                Ready to edit a PDF without losing its font?
-              </strong>
-              <p style={{ margin: "4px 0 0", fontSize: "0.88rem", color: "var(--text-secondary)" }}>
-                Zero signups, zero watermarks, zero cloud uploads.
-              </p>
-            </div>
+      {/* 6. Clean Closing CTA */}
+      <section className="site-section" style={{ borderBottom: 0 }}>
+        <div className="site-container" style={{ textAlign: "center", maxWidth: 640 }}>
+          <h2 className="site-h2" style={{ fontSize: "clamp(1.7rem, 3.2vw, 2.35rem)" }}>
+            Fix the typo. Keep the layout.
+          </h2>
+          <p className="site-lead" style={{ margin: "10px auto 24px" }}>
+            Works offline in your browser, browser extension, or native desktop app.
+          </p>
+          <div className="hero-actions" style={{ marginBottom: 0 }}>
             <button
               type="button"
-              className="pj-btn pj-btn-primary"
-              style={{ minHeight: 42, padding: "0 18px" }}
+              className="pj-btn pj-btn-primary hero-btn"
               onClick={() => onNavigate("/app")}
             >
-              Open Offline Studio
+              Open Web Studio
             </button>
+            <a
+              href="https://github.com/hashirsajid58200p/pdfjutsu"
+              target="_blank"
+              rel="noreferrer"
+              className="pj-btn hero-btn"
+              style={{ textDecoration: "none" }}
+            >
+              <Icon icon={githubIcon} width={16} height={16} aria-hidden="true" />
+              GitHub
+            </a>
           </div>
         </div>
       </section>
-    </>
+    </ClickSpark>
   );
 };
-
-// Re-export unused icons check guard
-export const _ICON_REFS = { Check, X };

@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" fill="none">
+  <rect width="640" height="480" rx="24" fill="#EAE7DF"/>
+  <!-- Subtle architectural baseline grid -->
+  <g stroke="#18181B" stroke-opacity="0.07" stroke-width="1">
+    <line x1="64" y1="96" x2="576" y2="96"/>
+    <line x1="64" y1="168" x2="576" y2="168"/>
+    <line x1="64" y1="240" x2="576" y2="240"/>
+    <line x1="64" y1="312" x2="576" y2="312"/>
+    <line x1="64" y1="384" x2="576" y2="384"/>
+  </g>
+  <!-- Offset paper stack shadow (flat ink, zero blurry drop shadow) -->
+  <rect x="192" y="90" width="276" height="332" rx="14" fill="#DDD9CE" stroke="#18181B" stroke-width="2.5"/>
+  <!-- Primary Washi document sheet -->
+  <path d="M174 72H374L448 146V394C448 401.732 441.732 408 434 408H174C166.268 408 160 401.732 160 394V86C160 78.268 166.268 72 174 72Z" fill="#FAF9F5" stroke="#18181B" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M374 72V134C374 140.627 379.373 146 386 146H448L374 72Z" fill="#E5E1D6" stroke="#18181B" stroke-width="2.5" stroke-linejoin="round"/>
+  <!-- Document abstract typography bars (untouched lines) -->
+  <rect x="196" y="114" width="128" height="16" rx="4" fill="#18181B"/>
+  <rect x="196" y="148" width="144" height="9" rx="4.5" fill="#18181B" fill-opacity="0.22"/>
+  <rect x="196" y="172" width="210" height="9" rx="4.5" fill="#18181B" fill-opacity="0.22"/>
+  <!-- Active edited line locked onto baseline -->
+  <line x1="176" y1="252" x2="432" y2="252" stroke="#E84A3A" stroke-width="2" stroke-dasharray="5 5"/>
+  <rect x="192" y="208" width="224" height="44" rx="8" fill="#E84A3A" fill-opacity="0.10" stroke="#E84A3A" stroke-width="2.5"/>
+  <!-- Geometric 'Aa' font lock glyphs inside edited bar -->
+  <path d="M214 240L226 218L238 240M218 233H234" stroke="#18181B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="252" y="224" width="96" height="10" rx="5" fill="#18181B"/>
+  <rect x="358" y="218" width="3" height="24" rx="1.5" fill="#E84A3A"/>
+  <!-- Below lines untouched -->
+  <rect x="196" y="282" width="186" height="9" rx="4.5" fill="#18181B" fill-opacity="0.22"/>
+  <rect x="196" y="306" width="214" height="9" rx="4.5" fill="#18181B" fill-opacity="0.22"/>
+  <rect x="196" y="330" width="152" height="9" rx="4.5" fill="#18181B" fill-opacity="0.22"/>
+  <!-- Precision Caliper / Nib Ring hovering over active edit -->
+  <g transform="translate(432 232)">
+    <circle cx="0" cy="0" r="46" fill="#FAF9F5" stroke="#18181B" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="34" fill="#22C55E" fill-opacity="0.16" stroke="#22C55E" stroke-width="2.5"/>
+    <path d="M-13 1L-3 11L16 -10" stroke="#15803D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <!-- Small floating precision stationery marks (RTL + Kerning ruler) -->
+  <g transform="translate(96 184)">
+    <rect x="0" y="0" width="44" height="44" rx="12" fill="#FAF9F5" stroke="#18181B" stroke-width="2.2"/>
+    <path d="M30 22H14M14 22L20 16M14 22L20 28" stroke="#E84A3A" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g transform="translate(92 292)">
+    <rect x="0" y="0" width="48" height="36" rx="10" fill="#FAF9F5" stroke="#18181B" stroke-width="2.2"/>
+    <line x1="10" y1="18" x2="38" y2="18" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="14" y1="12" x2="14" y2="24" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>
+    <line x1="34" y1="12" x2="34" y2="24" stroke="#18181B" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

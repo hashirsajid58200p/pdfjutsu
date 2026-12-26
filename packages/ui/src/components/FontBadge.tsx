@@ -1,5 +1,8 @@
 import React from "react";
-import { AlertTriangle, CheckCircle2, Upload } from "lucide-react";
+import { Icon } from "@iconify/react";
+import checkCircleIcon from "@iconify-icons/ph/check-circle";
+import warningIcon from "@iconify-icons/ph/warning";
+import uploadSimpleIcon from "@iconify-icons/ph/upload-simple";
 import type { FontMatchReport } from "@pdfjutsu/shared";
 
 export interface FontBadgeProps {
@@ -9,6 +12,23 @@ export interface FontBadgeProps {
   isSubset: boolean;
   lastReport?: FontMatchReport | null;
   onUploadFontClick?: () => void;
+}
+
+function getFriendlyTierLabel(report: FontMatchReport): string {
+  switch (report.tier) {
+    case 1:
+      return "Original font kept";
+    case 2:
+      return "Matched from your device";
+    case 3:
+      return "Matched open font";
+    case 4:
+      return "Close match · Same spacing";
+    case 5:
+      return "Your uploaded font";
+    default:
+      return report.tierLabel;
+  }
 }
 
 export const FontBadge: React.FC<FontBadgeProps> = ({
@@ -23,16 +43,16 @@ export const FontBadge: React.FC<FontBadgeProps> = ({
   const displayName = lastReport
     ? lastReport.tier === 1
       ? lastReport.originalNormalizedFamily || lastReport.originalFontName
-      : `${lastReport.originalNormalizedFamily || lastReport.originalFontName} -> ${lastReport.resolvedFontName}`
+      : `${lastReport.originalNormalizedFamily || lastReport.originalFontName} → ${lastReport.resolvedFontName}`
     : fontName;
 
   const subLabel = lastReport
-    ? `Tier ${lastReport.tier} · ${lastReport.tierLabel}`
+    ? getFriendlyTierLabel(lastReport)
     : isEmbedded
       ? isSubset
-        ? "Embedded Subset"
-        : "Embedded Original"
-      : "Not Embedded";
+        ? "Built-in font (partial set)"
+        : "Original built-in font"
+      : "External font";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -41,13 +61,13 @@ export const FontBadge: React.FC<FontBadgeProps> = ({
           className={`pj-badge ${isExact ? "pj-badge-exact" : "pj-badge-fallback"}`}
           data-testid="honest-font-badge"
         >
-          {isExact ? <CheckCircle2 size={13} aria-hidden="true" /> : <AlertTriangle size={13} aria-hidden="true" />}
+          <Icon icon={isExact ? checkCircleIcon : warningIcon} width={14} height={14} aria-hidden="true" />
           <span>{displayName}</span>
           <span className="pj-mono" style={{ opacity: 0.8 }}>
             {fontSizePt.toFixed(1)}pt
           </span>
         </span>
-        <span className="pj-mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500 }}>
           {subLabel}
         </span>
       </div>
@@ -55,10 +75,10 @@ export const FontBadge: React.FC<FontBadgeProps> = ({
       {lastReport && lastReport.tier !== 1 && (
         <div
           style={{
-            fontSize: "0.76rem",
+            fontSize: "0.78rem",
             color: "var(--text-secondary)",
             background: "var(--bg-elevated)",
-            padding: "6px 8px",
+            padding: "7px 10px",
             borderRadius: "var(--radius-sm)",
             display: "flex",
             alignItems: "center",
@@ -68,13 +88,13 @@ export const FontBadge: React.FC<FontBadgeProps> = ({
           }}
         >
           <span>
-            {lastReport.metricScaleWarning ||
-              `Honest font status: original "${lastReport.originalNormalizedFamily}" matched with ${lastReport.resolvedFontName}.`}
+            This PDF didn&apos;t include all new letters for <strong>{lastReport.originalNormalizedFamily}</strong>, so we matched its spacing with{" "}
+            <strong>{lastReport.resolvedFontName}</strong>.
           </span>
           {onUploadFontClick && (
             <button type="button" className="pj-btn" onClick={onUploadFontClick} style={{ minHeight: 28, fontSize: "0.74rem" }}>
-              <Upload size={12} aria-hidden="true" />
-              Upload .ttf / .otf
+              <Icon icon={uploadSimpleIcon} width={13} height={13} aria-hidden="true" />
+              Use your own font
             </button>
           )}
         </div>
