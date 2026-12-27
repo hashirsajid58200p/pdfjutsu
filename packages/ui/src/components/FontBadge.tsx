@@ -1,8 +1,5 @@
 import React from "react";
-import { Icon } from "@iconify/react";
-import checkCircleIcon from "@iconify-icons/ph/check-circle";
-import warningIcon from "@iconify-icons/ph/warning";
-import uploadSimpleIcon from "@iconify-icons/ph/upload-simple";
+import { Upload, X } from "lucide-react";
 import type { FontMatchReport } from "@pdfjutsu/shared";
 
 export interface FontBadgeProps {
@@ -12,24 +9,17 @@ export interface FontBadgeProps {
   isSubset: boolean;
   lastReport?: FontMatchReport | null;
   onUploadFontClick?: () => void;
+  compact?: boolean;
+  onDismiss?: () => void;
 }
 
-function getFriendlyTierLabel(report: FontMatchReport): string {
-  switch (report.tier) {
-    case 1:
-      return "Original font kept";
-    case 2:
-      return "Matched from your device";
-    case 3:
-      return "Matched open font";
-    case 4:
-      return "Close match · Same spacing";
-    case 5:
-      return "Your uploaded font";
-    default:
-      return report.tierLabel;
-  }
-}
+const SHORT_SOURCE_LABEL: Record<number, string> = {
+  1: "Embedded",
+  2: "Local",
+  3: "Cached",
+  4: "Matched",
+  5: "Custom",
+};
 
 export const FontBadge: React.FC<FontBadgeProps> = ({
   fontName,
@@ -38,66 +28,90 @@ export const FontBadge: React.FC<FontBadgeProps> = ({
   isSubset,
   lastReport,
   onUploadFontClick,
+  compact = false,
+  onDismiss,
 }) => {
-  const isExact = lastReport ? lastReport.tier === 1 && lastReport.isExactMatch : isEmbedded;
-  const displayName = lastReport
-    ? lastReport.tier === 1
-      ? lastReport.originalNormalizedFamily || lastReport.originalFontName
-      : `${lastReport.originalNormalizedFamily || lastReport.originalFontName} → ${lastReport.resolvedFontName}`
-    : fontName;
+  const orig = (
+    lastReport?.originalNormalizedFamily ||
+    lastReport?.originalFontName ||
+    fontName
+  ).trim();
+  const resolved = (lastReport?.resolvedFontName || fontName).trim();
+  const sameFamily = orig.toLowerCase() === resolved.toLowerCase();
 
-  const subLabel = lastReport
-    ? getFriendlyTierLabel(lastReport)
+  const isExact = lastReport
+    ? lastReport.tier === 1 || lastReport.isExactMatch || (sameFamily && !lastReport.wasSubsetMiss)
+    : isEmbedded && !isSubset;
+
+  const displayName =
+    lastReport && lastReport.tier === 1
+      ? orig
+      : lastReport && !sameFamily
+        ? `${orig} → ${resolved}`
+        : resolved || orig;
+
+  const sourceLabel = lastReport
+    ? SHORT_SOURCE_LABEL[lastReport.tier] ?? "Matched"
     : isEmbedded
       ? isSubset
-        ? "Built-in font (partial set)"
-        : "Original built-in font"
-      : "External font";
+        ? "Subset"
+        : "Embedded"
+      : "Unembedded";
+
+  const showReplace =
+    Boolean(onUploadFontClick) &&
+    Boolean(lastReport && (lastReport.wasSubsetMiss || !isExact));
+
+  const missingTip =
+    lastReport?.missingChars && lastReport.missingChars.length > 0
+      ? `Missing in PDF: ${lastReport.missingChars.slice(0, 6).join(" ")}`
+      : lastReport?.metricScaleWarning || undefined;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-        <span
-          className={`pj-badge ${isExact ? "pj-badge-exact" : "pj-badge-fallback"}`}
-          data-testid="honest-font-badge"
-        >
-          <Icon icon={isExact ? checkCircleIcon : warningIcon} width={14} height={14} aria-hidden="true" />
-          <span>{displayName}</span>
-          <span className="pj-mono" style={{ opacity: 0.8 }}>
-            {fontSizePt.toFixed(1)}pt
-          </span>
-        </span>
-        <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", fontWeight: 500 }}>
-          {subLabel}
-        </span>
-      </div>
+    <div
+      className={`pj-font-pill${compact ? " pj-font-pill-compact" : ""}`}
+      data-testid="honest-font-badge"
+      data-tone={isExact ? "exact" : "fallback"}
+      title={missingTip}
+    >
+      <span
+        className={`pj-font-dot ${isExact ? "pj-font-dot-exact" : "pj-font-dot-fallback"}`}
+        aria-hidden="true"
+      />
+      <span className="pj-font-name">{displayName}</span>
+      <span className="pj-font-meta pj-mono">
+        {Number.isInteger(fontSizePt) ? `${fontSizePt}pt` : `${fontSizePt.toFixed(1)}pt`}
+      </span>
+      <span className="pj-font-sep" aria-hidden="true">·</span>
+      <span className="pj-font-source">{sourceLabel}</span>
 
-      {lastReport && lastReport.tier !== 1 && (
-        <div
-          style={{
-            fontSize: "0.78rem",
-            color: "var(--text-secondary)",
-            background: "var(--bg-elevated)",
-            padding: "7px 10px",
-            borderRadius: "var(--radius-sm)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 8,
-            flexWrap: "wrap",
-          }}
+      {lastReport?.missingChars && lastReport.missingChars.length > 0 && !compact && (
+        <span className="pj-font-missing pj-mono">
+          {lastReport.missingChars.slice(0, 3).join("")}
+        </span>
+      )}
+
+      {showReplace && (
+        <button
+          type="button"
+          className="pj-font-action"
+          onClick={onUploadFontClick}
+          title="Load a local .ttf or .otf font file"
         >
-          <span>
-            This PDF didn&apos;t include all new letters for <strong>{lastReport.originalNormalizedFamily}</strong>, so we matched its spacing with{" "}
-            <strong>{lastReport.resolvedFontName}</strong>.
-          </span>
-          {onUploadFontClick && (
-            <button type="button" className="pj-btn" onClick={onUploadFontClick} style={{ minHeight: 28, fontSize: "0.74rem" }}>
-              <Icon icon={uploadSimpleIcon} width={13} height={13} aria-hidden="true" />
-              Use your own font
-            </button>
-          )}
-        </div>
+          <Upload size={11} aria-hidden="true" />
+          <span>Replace</span>
+        </button>
+      )}
+
+      {onDismiss && (
+        <button
+          type="button"
+          className="pj-font-dismiss"
+          onClick={onDismiss}
+          aria-label="Dismiss font status"
+        >
+          <X size={12} aria-hidden="true" />
+        </button>
       )}
     </div>
   );

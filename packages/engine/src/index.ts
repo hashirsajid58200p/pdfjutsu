@@ -15,6 +15,7 @@ export {
   reorderBidiVisual,
   shapeWithHarfBuzz,
   shapeRtlText,
+  clearHarfBuzzCache,
   type HarfBuzzShapedGlyph,
   type RtlShapeResult,
 } from "./rtl-shaper.js";

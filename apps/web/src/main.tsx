@@ -13,3 +13,9 @@ if (rootEl) {
     </React.StrictMode>,
   );
 }
+
+if (import.meta.env.PROD && typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}

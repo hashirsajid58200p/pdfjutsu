@@ -42,6 +42,28 @@ export interface PdfMatrix {
   f: number;
 }
 
+export type FallbackFontKey =
+  | "sans"
+  | "sans-bold"
+  | "serif"
+  | "serif-bold"
+  | "mono"
+  | "arabic"
+  | "urdu";
+
+export interface EditTextOptions {
+  preferredUserFontName?: string;
+  preferredFallbackKey?: FallbackFontKey;
+  baselineScale?: number;
+  fontSize?: number;
+  fillColor?: PdfColor;
+  bold?: boolean;
+  italic?: boolean;
+  renderMode?: 0 | 1 | 2;
+  rotationDeg?: number;
+  horizontalScale?: number;
+}
+
 export interface EditableTextObject {
   id: string;
   objectIndex: number;
@@ -59,6 +81,10 @@ export interface EditableTextObject {
   bounds: PdfRect;
   matrix: PdfMatrix;
   fillColor: PdfColor;
+  renderMode?: number;
+  rotationDeg?: number;
+  horizontalScale?: number;
+  isSyntheticItalic?: boolean;
 }
 
 export interface TextLineGroup {
@@ -150,6 +176,25 @@ export interface EditTextResult {
   fontReport: FontMatchReport;
   updatedBounds: PdfRect;
   shapedWithHarfBuzz: boolean;
+  fontSize?: number;
+  fillColor?: PdfColor;
+}
+
+export interface TextSearchMatch {
+  pageIndex: number;
+  objectId: string;
+  objectIndex: number;
+  text: string;
+  bounds: PdfRect;
+}
+
+export interface EnginePerformanceMetrics {
+  lastRenderMs: number;
+  lastInspectMs: number;
+  lastEditMs: number;
+  lastDiffMs: number;
+  cachedRenders: number;
+  cachedInspections: number;
 }
 
 export interface FontBinaryRecord {
@@ -196,7 +241,7 @@ export interface StorageAdapter {
 /** Metric-compatible (same-width) free fallback font lookup table (Tier 4). */
 export interface MetricCompatibleEntry {
   metricFamily: string;
-  fallbackFileKey: "sans" | "sans-bold" | "serif" | "serif-bold" | "mono" | "arabic" | "urdu";
+  fallbackFileKey: FallbackFontKey;
   aliases: string[];
 }
 

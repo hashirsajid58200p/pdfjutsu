@@ -14,6 +14,86 @@ function normalizeRoute(pathname: string): string {
   return pathOnly.replace(/\/+$/, "") || "/";
 }
 
+class StudioErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  state: { error: Error | null } = { error: null };
+
+  static getDerivedStateFromError(error: Error): { error: Error } {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div
+          role="alert"
+          style={{
+            minHeight: "100dvh",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 24,
+            background: "var(--bg-canvas)",
+            color: "var(--text-primary)",
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 480,
+              width: "100%",
+              padding: 24,
+              borderRadius: "var(--radius-lg)",
+              border: "1px solid var(--border-strong)",
+              background: "var(--bg-surface)",
+              boxShadow: "var(--shadow-sheet)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+            }}
+          >
+            <h1 style={{ margin: 0, fontFamily: "var(--font-display)", fontSize: "1.25rem" }}>
+              Something went wrong in PDFJutsu Studio
+            </h1>
+            <p
+              className="pj-mono"
+              style={{
+                margin: 0,
+                padding: 10,
+                borderRadius: "var(--radius-sm)",
+                background: "var(--bg-elevated)",
+                color: "var(--status-danger)",
+                fontSize: "0.78rem",
+                overflowWrap: "anywhere",
+              }}
+            >
+              {this.state.error.message || "Unexpected rendering error."}
+            </p>
+            <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+              <button
+                type="button"
+                className="pj-btn pj-btn-primary"
+                onClick={() => window.location.reload()}
+              >
+                Reload Studio
+              </button>
+              <button
+                type="button"
+                className="pj-btn"
+                onClick={() => this.setState({ error: null })}
+              >
+                Try Again
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export const App: React.FC = () => {
   const [route, setRoute] = useState<string>(() =>
     typeof window !== "undefined" ? normalizeRoute(window.location.pathname) : "/",
@@ -55,9 +135,12 @@ export const App: React.FC = () => {
     window.scrollTo({ top: 0 });
   }, []);
 
-  // Full offline Studio keeps its own Washi/Sumi theme & zero marketing wrappers
   if (route === "/app") {
-    return <WebStudioPage onBackHome={() => navigate("/")} />;
+    return (
+      <StudioErrorBoundary>
+        <WebStudioPage onBackHome={() => navigate("/")} />
+      </StudioErrorBoundary>
+    );
   }
 
   const seoPage = SEO_PAGES[route];

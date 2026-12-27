@@ -1,11 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Icon } from "@iconify/react";
-import columnsIcon from "@iconify-icons/ph/columns";
-import slidersHorizontalIcon from "@iconify-icons/ph/sliders-horizontal";
-import checkCircleIcon from "@iconify-icons/ph/check-circle";
-import warningIcon from "@iconify-icons/ph/warning";
-import xIcon from "@iconify-icons/ph/x";
-import arrowsLeftRightIcon from "@iconify-icons/ph/arrows-left-right";
+import { Columns2, SlidersHorizontal, CheckCircle2, AlertTriangle, X } from "lucide-react";
 import type { PixelDiffReport, RenderedPageBitmap } from "@pdfjutsu/shared";
 
 export interface BeforeAfterDiffProps {
@@ -33,12 +27,21 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
 }) => {
   const [mode, setMode] = useState<"split" | "side">("split");
   const [splitPct, setSplitPct] = useState(50);
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const draggingRef = useRef(false);
+  const [isDraggingSplit, setIsDraggingSplit] = useState(false);
+  const splitStageRef = useRef<HTMLDivElement | null>(null);
   const beforeRef = useRef<HTMLCanvasElement | null>(null);
   const afterRef = useRef<HTMLCanvasElement | null>(null);
   const sideBeforeRef = useRef<HTMLCanvasElement | null>(null);
   const sideAfterRef = useRef<HTMLCanvasElement | null>(null);
+
+  const updateSplitFromClientX = (clientX: number) => {
+    const el = splitStageRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0) return;
+    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
+    setSplitPct(Number(pct.toFixed(1)));
+  };
 
   useEffect(() => {
     if (mode === "split") {
@@ -49,14 +52,6 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
       drawBitmapToCanvas(sideAfterRef.current, after);
     }
   }, [before, after, mode]);
-
-  const updateFromClientX = (clientX: number) => {
-    const el = stageRef.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const pct = Math.max(0, Math.min(100, ((clientX - rect.left) / rect.width) * 100));
-    setSplitPct(Math.round(pct * 10) / 10);
-  };
 
   if (!after) return null;
 
@@ -87,11 +82,15 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <strong style={{ fontFamily: "var(--font-display)", fontSize: "0.95rem" }}>
-            Compare changes
+            Before / After Proof
           </strong>
           {diffReport && (
             <span className={`pj-badge ${diffReport.passed ? "pj-badge-exact" : "pj-badge-fallback"}`}>
-              <Icon icon={diffReport.passed ? checkCircleIcon : warningIcon} width={14} height={14} aria-hidden="true" />
+              {diffReport.passed ? (
+                <CheckCircle2 size={13} aria-hidden="true" />
+              ) : (
+                <AlertTriangle size={13} aria-hidden="true" />
+              )}
               <span className="pj-mono">
                 {diffReport.outsideDiffPercent.toFixed(2)}% outside edited lines changed
               </span>
@@ -106,8 +105,8 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
             aria-pressed={mode === "split"}
             onClick={() => setMode("split")}
           >
-            <Icon icon={slidersHorizontalIcon} width={15} height={15} aria-hidden="true" />
-            Slider
+            <SlidersHorizontal size={14} aria-hidden="true" />
+            Split Slider
           </button>
           <button
             type="button"
@@ -115,11 +114,11 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
             aria-pressed={mode === "side"}
             onClick={() => setMode("side")}
           >
-            <Icon icon={columnsIcon} width={15} height={15} aria-hidden="true" />
-            Side by side
+            <Columns2 size={14} aria-hidden="true" />
+            Side by Side
           </button>
-          <button type="button" className="pj-icon-btn" onClick={onClose} aria-label="Close comparison">
-            <Icon icon={xIcon} width={16} height={16} aria-hidden="true" />
+          <button type="button" className="pj-icon-btn" onClick={onClose} aria-label="Close diff view">
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -127,20 +126,25 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
       {mode === "split" ? (
         <div style={{ padding: 16, display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
           <div
-            ref={stageRef}
+            ref={splitStageRef}
             onPointerDown={(e) => {
-              draggingRef.current = true;
               e.currentTarget.setPointerCapture(e.pointerId);
-              updateFromClientX(e.clientX);
+              setIsDraggingSplit(true);
+              updateSplitFromClientX(e.clientX);
             }}
             onPointerMove={(e) => {
-              if (!draggingRef.current) return;
-              updateFromClientX(e.clientX);
+              if (!isDraggingSplit) return;
+              updateSplitFromClientX(e.clientX);
             }}
             onPointerUp={(e) => {
-              draggingRef.current = false;
-              e.currentTarget.releasePointerCapture(e.pointerId);
+              if (isDraggingSplit) {
+                setIsDraggingSplit(false);
+                if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                  e.currentTarget.releasePointerCapture(e.pointerId);
+                }
+              }
             }}
+            onPointerCancel={() => setIsDraggingSplit(false)}
             style={{
               position: "relative",
               width: "100%",
@@ -149,25 +153,26 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
               border: "1px solid var(--border-strong)",
               background: "#ffffff",
               overflow: "hidden",
-              cursor: "ew-resize",
+              cursor: isDraggingSplit ? "grabbing" : "ew-resize",
               touchAction: "none",
               userSelect: "none",
             }}
           >
             <canvas
               ref={afterRef}
-              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block" }}
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
             />
             <div
               style={{
                 position: "absolute",
                 inset: 0,
                 clipPath: `inset(0 ${100 - splitPct}% 0 0)`,
+                pointerEvents: "none",
               }}
             >
               <canvas
                 ref={beforeRef}
-                style={{ width: "100%", height: "100%", display: "block" }}
+                style={{ width: "100%", height: "100%", display: "block", pointerEvents: "none" }}
               />
             </div>
             <div
@@ -177,67 +182,69 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
                 top: 0,
                 bottom: 0,
                 left: `${splitPct}%`,
-                width: 2.5,
+                width: 2,
                 background: "var(--accent)",
-                transform: "translateX(-1.25px)",
+                transform: "translateX(-1px)",
+                pointerEvents: "none",
               }}
             >
-              <div
+              <span
                 style={{
                   position: "absolute",
                   top: "50%",
                   left: "50%",
                   transform: "translate(-50%, -50%)",
-                  width: 34,
-                  height: 34,
-                  borderRadius: "50%",
+                  width: 28,
+                  height: 28,
+                  borderRadius: "999px",
                   background: "var(--accent)",
-                  color: "#ffffff",
-                  display: "inline-flex",
+                  color: "var(--accent-on)",
+                  display: "flex",
                   alignItems: "center",
                   justifyContent: "center",
-                  boxShadow: "0 4px 14px rgba(0, 0, 0, 0.28)",
+                  boxShadow: "0 4px 12px rgba(0,0,0,0.28)",
+                  border: "2px solid #ffffff",
+                  fontSize: "0.7rem",
+                  fontWeight: 700,
                 }}
               >
-                <Icon icon={arrowsLeftRightIcon} width={16} height={16} />
-              </div>
+                <SlidersHorizontal size={12} aria-hidden="true" />
+              </span>
             </div>
             <span
               className="pj-mono"
               style={{
                 position: "absolute",
-                top: 10,
-                left: 10,
+                top: 8,
+                left: 8,
                 background: "rgba(11,11,13,0.82)",
                 color: "#F5F4F0",
-                padding: "3px 8px",
+                padding: "2px 7px",
                 borderRadius: 4,
                 fontSize: "0.7rem",
-                fontWeight: 600,
               }}
             >
-              Before
+              BEFORE
             </span>
             <span
               className="pj-mono"
               style={{
                 position: "absolute",
-                top: 10,
-                right: 10,
+                top: 8,
+                right: 8,
                 background: "var(--accent)",
                 color: "#ffffff",
-                padding: "3px 8px",
+                padding: "2px 7px",
                 borderRadius: 4,
                 fontSize: "0.7rem",
-                fontWeight: 600,
               }}
             >
-              After
+              AFTER
             </span>
           </div>
 
           <label style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", maxWidth: 420, fontSize: "0.8rem" }}>
-            <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>Before</span>
+            <span className="pj-mono">Before</span>
             <input
               type="range"
               min={0}
@@ -247,7 +254,7 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
               aria-label="Before and after split position"
               style={{ flex: 1, accentColor: "var(--accent)" }}
             />
-            <span style={{ color: "var(--text-muted)", fontWeight: 500 }}>After</span>
+            <span className="pj-mono">After</span>
           </label>
         </div>
       ) : (
@@ -260,8 +267,8 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
           }}
         >
           <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-            <figcaption style={{ fontSize: "0.78rem", color: "var(--text-muted)", fontWeight: 600 }}>
-              Before
+            <figcaption className="pj-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+              ORIGINAL (BEFORE EDIT)
             </figcaption>
             <canvas
               ref={sideBeforeRef}
@@ -269,8 +276,8 @@ export const BeforeAfterDiff: React.FC<BeforeAfterDiffProps> = ({
             />
           </figure>
           <figure style={{ margin: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-            <figcaption style={{ fontSize: "0.78rem", color: "var(--accent)", fontWeight: 600 }}>
-              After
+            <figcaption className="pj-mono" style={{ fontSize: "0.75rem", color: "var(--accent)" }}>
+              EDITED (AFTER SAVE)
             </figcaption>
             <canvas
               ref={sideAfterRef}

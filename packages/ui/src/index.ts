@@ -4,6 +4,7 @@ export { StudioWorkspace, type StudioWorkspaceProps, type SampleDocumentDef } fr
 export { FontBadge, type FontBadgeProps } from "./components/FontBadge.js";
 export { BeforeAfterDiff, type BeforeAfterDiffProps } from "./components/BeforeAfterDiff.js";
 export { CommandPalette, type CommandPaletteProps, type CommandItem } from "./components/CommandPalette.js";
+export { PdfGpuCanvas, type PdfGpuCanvasProps, type RenderBackend } from "./components/PdfGpuCanvas.js";
 export {
   readStoredTheme,
   getResolvedTheme,

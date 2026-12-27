@@ -1,4 +1,5 @@
 import {
+  type FallbackFontKey,
   type FontAdapter,
   type FontBinaryRecord,
   type FontMatchReport,
@@ -17,17 +18,26 @@ const TIER_LABELS: Record<FontTier, FontTierLabel> = {
   5: "User Uploaded Font",
 };
 
+const CMAP_CACHE = new WeakMap<Uint8Array, Set<number> | null>();
+
 /**
  * Pure-Uint8Array OpenType/TrueType `cmap` table parser (Format 4 + Format 12).
  * Zero Node dependencies — runs identically inside Web Workers, Extensions, Tauri, and Vitest.
  * Extracts the exact set of Unicode codepoints supported by an embedded or external TTF/OTF.
  */
 export function extractSupportedCodePoints(fontBytes: Uint8Array): Set<number> | null {
-  if (fontBytes.byteLength < 12) return null;
+  if (CMAP_CACHE.has(fontBytes)) {
+    return CMAP_CACHE.get(fontBytes) ?? null;
+  }
+  if (fontBytes.byteLength < 12) {
+    CMAP_CACHE.set(fontBytes, null);
+    return null;
+  }
   const view = new DataView(fontBytes.buffer, fontBytes.byteOffset, fontBytes.byteLength);
   const sfnt = view.getUint32(0, false);
   // TrueType (0x00010000 / 'true') or OpenType CFF ('OTTO')
   if (sfnt !== 0x00010000 && sfnt !== 0x4f54544f && sfnt !== 0x74727565) {
+    CMAP_CACHE.set(fontBytes, null);
     return null;
   }
 
@@ -47,7 +57,10 @@ export function extractSupportedCodePoints(fontBytes: Uint8Array): Set<number> |
       break;
     }
   }
-  if (!cmapOffset || cmapOffset + 4 > fontBytes.byteLength) return null;
+  if (!cmapOffset || cmapOffset + 4 > fontBytes.byteLength) {
+    CMAP_CACHE.set(fontBytes, null);
+    return null;
+  }
 
   const numSubtables = view.getUint16(cmapOffset + 2, false);
   const supported = new Set<number>();
@@ -115,7 +128,9 @@ export function extractSupportedCodePoints(fontBytes: Uint8Array): Set<number> |
     }
   }
 
-  return supported.size > 0 ? supported : null;
+  const result = supported.size > 0 ? supported : null;
+  CMAP_CACHE.set(fontBytes, result);
+  return result;
 }
 
 export function findMissingCharsInFont(text: string, fontBytes: Uint8Array | null): string[] {
@@ -154,6 +169,9 @@ export interface FontResolutionInput {
   isRtl: boolean;
   preferUrdu: boolean;
   preferredUserFontName?: string;
+  preferredFallbackKey?: FallbackFontKey;
+  forceBold?: boolean;
+  forceItalic?: boolean;
 }
 
 export interface FontResolutionResult {
@@ -190,9 +208,23 @@ export class HonestFontResolver {
     }));
   }
 
+  listFallbackFonts(): Array<{ key: string; name: string; family: string; weight: number; italic: boolean }> {
+    return Array.from(this.fallbackFonts.entries()).map(([key, { name, family, weight, italic }]) => ({
+      key,
+      name,
+      family,
+      weight,
+      italic,
+    }));
+  }
+
   async resolve(input: FontResolutionInput): Promise<FontResolutionResult> {
     const normalizedFamily = normalizeFontFamily(input.originalFontName || input.originalFamily);
-    const isBold = input.weight >= 600 || /bold|black|heavy/i.test(input.originalFontName);
+    const originalIsBold = input.weight >= 600 || /bold|black|heavy/i.test(input.originalFontName);
+    const wantBold = input.forceBold ?? originalIsBold;
+    const wantItalic = input.forceItalic ?? input.isItalic;
+    const isBold = wantBold;
+    const requiredChars = Array.from(new Set(Array.from(input.newText).filter((c) => !/\s/.test(c))));
 
     // Explicit Tier 5 user override when user selected an uploaded font
     if (input.preferredUserFontName) {
@@ -214,6 +246,34 @@ export class HonestFontResolver {
       }
     }
 
+    // Explicit Tier 4 bundled fallback font override chosen by user
+    if (input.preferredFallbackKey) {
+      let resolvedKey: FallbackFontKey = input.preferredFallbackKey;
+      if (resolvedKey === "sans" && wantBold) resolvedKey = "sans-bold";
+      else if (resolvedKey === "sans-bold" && !wantBold) resolvedKey = "sans";
+      else if (resolvedKey === "serif" && wantBold) resolvedKey = "serif-bold";
+      else if (resolvedKey === "serif-bold" && !wantBold) resolvedKey = "serif";
+
+      const chosen =
+        this.fallbackFonts.get(resolvedKey) ??
+        this.fallbackFonts.get(input.preferredFallbackKey);
+      if (chosen) {
+        return {
+          replacementFontBytes: chosen.bytes,
+          report: {
+            originalFontName: input.originalFontName,
+            originalNormalizedFamily: normalizedFamily,
+            resolvedFontName: chosen.name,
+            tier: 4,
+            tierLabel: TIER_LABELS[4],
+            isExactMatch: false,
+            wasSubsetMiss: false,
+            missingChars: [],
+          },
+        };
+      }
+    }
+
     // Check Tier 1: Embedded PDF font glyph coverage
     let missingChars: string[] = [];
     if (input.isEmbedded) {
@@ -225,6 +285,73 @@ export class HonestFontResolver {
       }
     } else {
       missingChars = Array.from(new Set(Array.from(input.newText).filter((c) => !/\s/.test(c))));
+    }
+
+    const styleChanged =
+      (input.forceBold !== undefined && input.forceBold !== originalIsBold) ||
+      (input.forceItalic !== undefined && input.forceItalic !== input.isItalic);
+
+    // When user explicitly toggles bold or italic, try matching a real variant font first
+    if (styleChanged && !input.isRtl) {
+      for (const uf of this.userFonts.values()) {
+        const ufBold = uf.weight >= 600 || /bold|black|heavy/i.test(uf.name);
+        const familyMatches =
+          uf.family.toLowerCase() === normalizedFamily.toLowerCase() ||
+          uf.name.toLowerCase().includes(normalizedFamily.toLowerCase());
+        if (
+          familyMatches &&
+          ufBold === wantBold &&
+          uf.italic === wantItalic &&
+          findMissingCharsInFont(input.newText, uf.bytes).length === 0
+        ) {
+          return {
+            replacementFontBytes: uf.bytes,
+            report: {
+              originalFontName: input.originalFontName,
+              originalNormalizedFamily: normalizedFamily,
+              resolvedFontName: uf.name,
+              tier: 5,
+              tierLabel: TIER_LABELS[5],
+              isExactMatch: true,
+              wasSubsetMiss: false,
+              missingChars: [],
+            },
+          };
+        }
+      }
+
+      if (this.fontAdapter) {
+        try {
+          const local = await this.fontAdapter.findLocalFont({
+            baseName: input.originalFontName,
+            family: normalizedFamily,
+            weight: wantBold ? 700 : 400,
+            italic: wantItalic,
+            requiredChars,
+          });
+          if (local && findMissingCharsInFont(input.newText, local.bytes).length === 0) {
+            const localBold = local.weight >= 600 || /bold|black|heavy/i.test(local.name);
+            const exactFamily = local.family.toLowerCase() === normalizedFamily.toLowerCase();
+            if (exactFamily && localBold === wantBold && local.italic === wantItalic) {
+              return {
+                replacementFontBytes: local.bytes,
+                report: {
+                  originalFontName: input.originalFontName,
+                  originalNormalizedFamily: normalizedFamily,
+                  resolvedFontName: local.name,
+                  tier: 2,
+                  tierLabel: TIER_LABELS[2],
+                  isExactMatch: true,
+                  wasSubsetMiss: false,
+                  missingChars: [],
+                },
+              };
+            }
+          }
+        } catch {
+          // Fall through cleanly to Tier 1 synthetic bold/italic or normal resolution
+        }
+      }
     }
 
     const canUseEmbeddedDirectly =
@@ -247,7 +374,6 @@ export class HonestFontResolver {
     }
 
     const wasSubsetMiss = input.isEmbedded && missingChars.length > 0;
-    const requiredChars = Array.from(new Set(Array.from(input.newText).filter((c) => !/\s/.test(c))));
 
     // Tier 5: Check if user already uploaded an exact family match
     for (const uf of this.userFonts.values()) {
@@ -277,8 +403,8 @@ export class HonestFontResolver {
         const local = await this.fontAdapter.findLocalFont({
           baseName: input.originalFontName,
           family: normalizedFamily,
-          weight: input.weight,
-          italic: input.isItalic,
+          weight: wantBold ? 700 : input.weight,
+          italic: wantItalic,
           requiredChars,
         });
         if (local && findMissingCharsInFont(input.newText, local.bytes).length === 0) {
@@ -325,7 +451,7 @@ export class HonestFontResolver {
 
     // Tier 4: Metric-compatible (same-width) bundled free OFL font
     const metricTarget = resolveMetricCompatibleEntry(input.originalFontName, {
-      isBold,
+      isBold: wantBold,
       isRtl: input.isRtl,
       preferUrdu: input.preferUrdu,
     });

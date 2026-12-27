@@ -1,30 +1,49 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "@iconify/react";
-import warningIcon from "@iconify-icons/ph/warning";
-import arrowDownIcon from "@iconify-icons/ph/arrow-down";
-import arrowUpIcon from "@iconify-icons/ph/arrow-up";
-import checkIcon from "@iconify-icons/ph/check";
-import commandIcon from "@iconify-icons/ph/command";
-import downloadSimpleIcon from "@iconify-icons/ph/download-simple";
-import filePlusIcon from "@iconify-icons/ph/file-plus";
-import fileTextIcon from "@iconify-icons/ph/file-text";
-import folderOpenIcon from "@iconify-icons/ph/folder-open";
-import stackIcon from "@iconify-icons/ph/stack";
-import lockSimpleIcon from "@iconify-icons/ph/lock-simple";
-import moonIcon from "@iconify-icons/ph/moon";
-import sidebarSimpleIcon from "@iconify-icons/ph/sidebar-simple";
-import plusIcon from "@iconify-icons/ph/plus";
-import arrowUUpRightIcon from "@iconify-icons/ph/arrow-u-up-right";
-import arrowClockwiseIcon from "@iconify-icons/ph/arrow-clockwise";
-import shieldWarningIcon from "@iconify-icons/ph/shield-warning";
-import slidersHorizontalIcon from "@iconify-icons/ph/sliders-horizontal";
-import sunIcon from "@iconify-icons/ph/sun";
-import trashIcon from "@iconify-icons/ph/trash";
-import textAaIcon from "@iconify-icons/ph/text-aa";
-import arrowUUpLeftIcon from "@iconify-icons/ph/arrow-u-up-left";
-import uploadSimpleIcon from "@iconify-icons/ph/upload-simple";
-import magnifyingGlassPlusIcon from "@iconify-icons/ph/magnifying-glass-plus";
-import magnifyingGlassMinusIcon from "@iconify-icons/ph/magnifying-glass-minus";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Bold,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Command,
+  Copy,
+  Cpu,
+  Download,
+  FileOutput,
+  FilePlus2,
+  FileText,
+  FolderOpen,
+  Italic,
+  Layers,
+  Lock,
+  Maximize2,
+  Minus,
+  Moon,
+  MousePointer2,
+  Move,
+  PanelLeft,
+  PanelRight,
+  Plus,
+  Redo2,
+  RotateCcw,
+  RotateCw,
+  Search,
+  ShieldAlert,
+  SlidersHorizontal,
+  Sun,
+  Trash2,
+  Type,
+  TypeOutline,
+  Undo2,
+  Upload,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import {
   LocalDraftStorageAdapter,
   PdfJutsuEngine,
@@ -33,18 +52,25 @@ import {
 } from "@pdfjutsu/engine";
 import type {
   DocumentInspection,
+  EditTextOptions,
+  EditablePageObject,
   EditableTextObject,
+  EnginePerformanceMetrics,
+  FallbackFontKey,
   FileAdapter,
   FontAdapter,
   FontMatchReport,
   PageInspection,
+  PdfColor,
   PixelDiffReport,
   RenderedPageBitmap,
   StorageAdapter,
+  TextSearchMatch,
 } from "@pdfjutsu/shared";
 import { BeforeAfterDiff } from "./BeforeAfterDiff.js";
 import { CommandPalette, type CommandItem } from "./CommandPalette.js";
 import { FontBadge } from "./FontBadge.js";
+import { PdfGpuCanvas, type RenderBackend } from "./PdfGpuCanvas.js";
 import {
   applyThemePreference,
   getResolvedTheme,
@@ -89,14 +115,209 @@ const DEFAULT_FALLBACK_META: Record<
   urdu: { name: "Noto Nastaliq Urdu", family: "Noto Nastaliq Urdu", weight: 400 },
 };
 
+const QUICK_COLOR_SWATCHES = ["#111113", "#ffffff", "#475569", "#1d4ed8", "#15803d", "#c83223"] as const;
+const BUNDLED_FONT_CHOICES: Array<{ key: FallbackFontKey; label: string }> = [
+  { key: "sans", label: "Liberation Sans" },
+  { key: "serif", label: "Liberation Serif" },
+  { key: "mono", label: "Liberation Mono" },
+  { key: "arabic", label: "Noto Naskh Arabic" },
+  { key: "urdu", label: "Noto Nastaliq Urdu" },
+];
+const MAX_LOCAL_DRAFTS = 5;
+const MAX_AUTOSAVE_DRAFT_BYTES = 25 * 1024 * 1024;
+
+interface PageThumbnailItemProps {
+  idx: number;
+  pageCount: number;
+  active: boolean;
+  docVersion: number;
+  thumbUrl?: string;
+  onRequestThumb: (idx: number) => void;
+  onGoToPage: (idx: number) => void;
+  onReorder: (idx: number, delta: -1 | 1) => void;
+  onExtract: (idx: number) => void;
+  onDelete: (idx: number) => void;
+}
+
+const PageThumbnailItem: React.FC<PageThumbnailItemProps> = React.memo(({
+  idx,
+  pageCount,
+  active,
+  docVersion,
+  thumbUrl,
+  onRequestThumb,
+  onGoToPage,
+  onReorder,
+  onExtract,
+  onDelete,
+}) => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (thumbUrl) return;
+    const el = hostRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === "undefined") {
+      onRequestThumb(idx);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          onRequestThumb(idx);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [idx, docVersion, thumbUrl, onRequestThumb]);
+
+  return (
+    <div
+      ref={hostRef}
+      style={{
+        border: active ? "1.5px solid var(--accent)" : "1px solid var(--border-hairline)",
+        borderRadius: "var(--radius-sm)",
+        padding: 8,
+        background: active ? "var(--bg-elevated)" : "var(--bg-canvas)",
+        display: "flex",
+        flexDirection: "column",
+        gap: 6,
+      }}
+    >
+      <button
+        type="button"
+        style={{ padding: 0, border: 0, background: "transparent", cursor: "pointer", width: "100%" }}
+        onClick={() => onGoToPage(idx)}
+        aria-label={`Go to page ${idx + 1}`}
+      >
+        <div className="pj-thumb-frame">
+          {thumbUrl ? (
+            <img src={thumbUrl} alt={`Page ${idx + 1} preview`} />
+          ) : (
+            <span className="pj-mono">Page {idx + 1}</span>
+          )}
+        </div>
+      </button>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 2 }}>
+        <span className="pj-mono" style={{ fontSize: "0.72rem", fontWeight: 600 }}>
+          {idx + 1}
+        </span>
+        <div style={{ display: "flex", gap: 1 }}>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 24, height: 24 }}
+            disabled={idx === 0}
+            aria-label={`Move page ${idx + 1} up`}
+            onClick={() => onReorder(idx, -1)}
+          >
+            <ArrowUp size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 24, height: 24 }}
+            disabled={idx === pageCount - 1}
+            aria-label={`Move page ${idx + 1} down`}
+            onClick={() => onReorder(idx, 1)}
+          >
+            <ArrowDown size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 24, height: 24 }}
+            aria-label={`Extract page ${idx + 1}`}
+            title="Extract page as standalone PDF"
+            onClick={() => onExtract(idx)}
+          >
+            <FileOutput size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 24, height: 24 }}
+            disabled={pageCount <= 1}
+            aria-label={`Delete page ${idx + 1}`}
+            onClick={() => onDelete(idx)}
+          >
+            <Trash2 size={12} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 function getBackingScale(displayScale: number): number {
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
   const factor = Math.min(Math.max(dpr, 1.75), 2.5);
   return Number((displayScale * factor).toFixed(2));
 }
 
+function pdfColorToHex(c: PdfColor): string {
+  const hex = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  return `#${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
+}
+
+function hexToPdfColor(hex: string, alpha = 255): PdfColor {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return { r: 17, g: 17, b: 19, a: alpha };
+  return {
+    r: parseInt(clean.slice(0, 2), 16) || 0,
+    g: parseInt(clean.slice(2, 4), 16) || 0,
+    b: parseInt(clean.slice(4, 6), 16) || 0,
+    a: alpha,
+  };
+}
+
+function makeDraftId(fileName: string): string {
+  const slug = fileName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return `draft-${slug || "document"}`;
+}
+
+function bitmapToDataUrl(bitmap: RenderedPageBitmap): string | null {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = bitmap.width;
+  c.height = bitmap.height;
+  const ctx = c.getContext("2d", { alpha: false });
+  if (!ctx) return null;
+  const img = new ImageData(
+    new Uint8ClampedArray(bitmap.rgba.buffer as ArrayBuffer, bitmap.rgba.byteOffset, bitmap.rgba.byteLength),
+    bitmap.width,
+    bitmap.height,
+  );
+  ctx.putImageData(img, 0, 0);
+  return c.toDataURL("image/png");
+}
+
+function formatBackendLabel(backend: RenderBackend): string {
+  if (backend === "webgl2") return "WebGL2 GPU";
+  if (backend === "webgl") return "WebGL GPU";
+  return "Canvas 2D";
+}
+
+function downloadBlob(bytes: Uint8Array, fileName: string): void {
+  const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 interface InlineTextEditorProps {
   selectedObj: EditableTextObject;
+  pageIndex: number;
   pageHeightPt: number;
   displayWidth: number;
   displayHeight: number;
@@ -105,12 +326,28 @@ interface InlineTextEditorProps {
   selectedUserFont: string;
   onSelectUserFont: (name: string) => void;
   onUploadFontClick: () => void;
+  onPreviewFont: (
+    objectId: string,
+    draftText: string,
+    opts?: {
+      preferredUserFontName?: string;
+      preferredFallbackKey?: FallbackFontKey;
+      bold?: boolean;
+      italic?: boolean;
+    },
+  ) => Promise<FontMatchReport | null>;
+  onNudge: (dxPt: number, dyPt: number) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
   onCancel: () => void;
-  onApply: (newText: string) => void;
+  onApply: (newText: string, opts?: EditTextOptions) => void;
+  onDragDelta?: (dxPx: number, dyPx: number) => void;
+  onDragEnd?: (dxPx: number, dyPx: number) => void;
 }
 
 const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
   selectedObj,
+  pageIndex,
   pageHeightPt,
   displayWidth,
   displayHeight,
@@ -119,49 +356,273 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
   selectedUserFont,
   onSelectUserFont,
   onUploadFontClick,
+  onPreviewFont,
+  onNudge,
+  onDuplicate,
+  onDelete,
   onCancel,
   onApply,
+  onDragDelta,
+  onDragEnd,
 }) => {
+  const computeOrigBold = (o: EditableTextObject) =>
+    (o.fontWeight ?? 400) >= 600 || /bold|black|heavy/i.test(o.fontName) || o.renderMode === 2;
+  const computeOrigItalic = (o: EditableTextObject) => Boolean(o.isItalic || o.isSyntheticItalic);
+  const computeOrigOutline = (o: EditableTextObject) => o.renderMode === 1;
+  const computeOrigOpacity = (o: EditableTextObject) =>
+    Math.max(10, Math.min(100, Math.round(((o.fillColor.a ?? 255) / 255) * 100)));
+  const computeOrigScalePct = (o: EditableTextObject) =>
+    Math.max(75, Math.min(130, Math.round((o.horizontalScale ?? 1) * 100)));
+  const computeOrigAngle = (o: EditableTextObject) => Math.round(o.rotationDeg ?? 0);
+
   const [draftText, setDraftText] = useState(selectedObj.text);
+  const [fontChoice, setFontChoice] = useState(() => (selectedUserFont ? `user:${selectedUserFont}` : ""));
+  const [draftSize, setDraftSize] = useState(() =>
+    Number(Math.max(4, Math.min(144, selectedObj.fontSize || 12)).toFixed(1)),
+  );
+  const [draftColor, setDraftColor] = useState(() => pdfColorToHex(selectedObj.fillColor));
+  const [draftOpacity, setDraftOpacity] = useState(() => computeOrigOpacity(selectedObj));
+  const [draftBold, setDraftBold] = useState(() => computeOrigBold(selectedObj));
+  const [draftItalic, setDraftItalic] = useState(() => computeOrigItalic(selectedObj));
+  const [draftOutline, setDraftOutline] = useState(() => computeOrigOutline(selectedObj));
+  const [draftScalePct, setDraftScalePct] = useState(() => computeOrigScalePct(selectedObj));
+  const [draftAngle, setDraftAngle] = useState(() => computeOrigAngle(selectedObj));
+  const [liveReport, setLiveReport] = useState<FontMatchReport | null>(null);
+  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setDraftText(selectedObj.text);
-  }, [selectedObj]);
+    setFontChoice(selectedUserFont ? `user:${selectedUserFont}` : "");
+    setDraftSize(Number(Math.max(4, Math.min(144, selectedObj.fontSize || 12)).toFixed(1)));
+    setDraftColor(pdfColorToHex(selectedObj.fillColor));
+    setDraftOpacity(computeOrigOpacity(selectedObj));
+    setDraftBold(computeOrigBold(selectedObj));
+    setDraftItalic(computeOrigItalic(selectedObj));
+    setDraftOutline(computeOrigOutline(selectedObj));
+    setDraftScalePct(computeOrigScalePct(selectedObj));
+    setDraftAngle(computeOrigAngle(selectedObj));
+    setLiveReport(null);
+  }, [selectedObj]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Auto-select newly uploaded custom font immediately while editor stays open
+  useEffect(() => {
+    if (selectedUserFont) {
+      setFontChoice(`user:${selectedUserFont}`);
+    }
+  }, [selectedUserFont]);
+
+  // Dynamic spacious editor width scaled to the clicked text box
+  const boxWidthPx = (selectedObj.bounds.right - selectedObj.bounds.left) * scale;
+  const editorWidth = Math.max(460, Math.min(620, Math.round(boxWidthPx + 48)));
+
+  // Auto-resize textarea height between 72px and 200px so long lines wrap cleanly
+  useEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    const nextH = Math.max(72, Math.min(200, el.scrollHeight + 2));
+    el.style.height = `${nextH}px`;
+  }, [draftText, editorWidth, selectedObj.id]);
+
+  // Debounced live glyph coverage & font match preview
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      const cleaned = draftText.replace(/\r?\n+/g, " ");
+      if (!cleaned.trim()) {
+        if (active) setLiveReport(null);
+        return;
+      }
+      const preferredUserFontName = fontChoice.startsWith("user:") ? fontChoice.slice(5) : undefined;
+      const preferredFallbackKey = fontChoice.startsWith("fallback:")
+        ? (fontChoice.slice(9) as FallbackFontKey)
+        : undefined;
+      void onPreviewFont(selectedObj.id, cleaned, {
+        preferredUserFontName,
+        preferredFallbackKey,
+        bold: draftBold,
+        italic: draftItalic,
+      }).then((report) => {
+        if (active && report) setLiveReport(report);
+      });
+    }, 140);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [draftText, selectedObj.id, pageIndex, fontChoice, draftBold, draftItalic, onPreviewFont]);
 
   const activeDraftIsRtl = containsRtl(draftText);
+
+  const origSize = Number((selectedObj.fontSize || 12).toFixed(1));
+  const origColor = pdfColorToHex(selectedObj.fillColor);
+  const origOpacity = computeOrigOpacity(selectedObj);
+  const origBold = computeOrigBold(selectedObj);
+  const origItalic = computeOrigItalic(selectedObj);
+  const origOutline = computeOrigOutline(selectedObj);
+  const origScalePct = computeOrigScalePct(selectedObj);
+  const origAngle = computeOrigAngle(selectedObj);
+
+  const handleReset = () => {
+    setDraftText(selectedObj.text);
+    setFontChoice("");
+    onSelectUserFont("");
+    setDraftSize(Math.max(4, Math.min(144, origSize)));
+    setDraftColor(origColor);
+    setDraftOpacity(origOpacity);
+    setDraftBold(origBold);
+    setDraftItalic(origItalic);
+    setDraftOutline(origOutline);
+    setDraftScalePct(origScalePct);
+    setDraftAngle(origAngle);
+  };
+
+  const triggerApply = () => {
+    const cleanedText = draftText.replace(/\r?\n+/g, " ");
+    const opts: EditTextOptions = {};
+    if (fontChoice.startsWith("user:")) {
+      opts.preferredUserFontName = fontChoice.slice(5);
+    } else if (fontChoice.startsWith("fallback:")) {
+      opts.preferredFallbackKey = fontChoice.slice(9) as FallbackFontKey;
+    }
+    if (Math.abs(draftSize - origSize) > 0.2) {
+      opts.fontSize = draftSize;
+    }
+    if (draftColor.toLowerCase() !== origColor.toLowerCase() || draftOpacity !== origOpacity) {
+      const alpha = Math.max(0, Math.min(255, Math.round((draftOpacity / 100) * 255)));
+      opts.fillColor = hexToPdfColor(draftColor, alpha);
+    }
+    if (draftBold !== origBold) {
+      opts.bold = draftBold;
+    }
+    if (draftItalic !== origItalic) {
+      opts.italic = draftItalic;
+    }
+    if (draftOutline !== origOutline) {
+      opts.renderMode = draftOutline ? 1 : draftBold ? 2 : 0;
+    }
+    if (draftScalePct !== origScalePct) {
+      opts.horizontalScale = Number((draftScalePct / 100).toFixed(3));
+    }
+    if (draftAngle !== origAngle) {
+      opts.rotationDeg = draftAngle;
+    }
+    onApply(cleanedText, Object.keys(opts).length > 0 ? opts : undefined);
+  };
+
+  // Smart positioning: clamp comfortably inside viewport & flip above text box near bottom
+  const clampedWidth = Math.min(editorWidth, Math.max(296, displayWidth - 16));
+  const belowTop = (pageHeightPt - selectedObj.bounds.bottom) * scale + 8;
+  const approxHeight = 288;
+  const shouldFlipAbove =
+    belowTop + approxHeight > displayHeight && (pageHeightPt - selectedObj.bounds.top) * scale > approxHeight;
+  const topPx = shouldFlipAbove
+    ? Math.max(8, (pageHeightPt - selectedObj.bounds.top) * scale - approxHeight - 8)
+    : Math.max(8, Math.min(Math.max(8, displayHeight - 240), belowTop));
+  const leftPx = Math.max(8, Math.min(Math.max(8, displayWidth - clampedWidth - 8), selectedObj.bounds.left * scale));
 
   return (
     <div
       className="pj-inline-editor"
       data-testid="inline-text-editor"
-      style={{
-        left: Math.max(8, Math.min(displayWidth - 300, selectedObj.bounds.left * scale)),
-        top: Math.min(
-          displayHeight - 140,
-          (pageHeightPt - selectedObj.bounds.bottom) * scale + 8,
-        ),
-      }}
+      style={{ left: leftPx, top: topPx, width: editorWidth }}
+      onClick={(e) => e.stopPropagation()}
     >
-      <FontBadge
-        fontName={selectedObj.fontFamily || selectedObj.fontName}
-        fontSizePt={selectedObj.fontSize}
-        isEmbedded={selectedObj.isEmbedded}
-        isSubset={selectedObj.isSubset}
-        onUploadFontClick={onUploadFontClick}
-      />
+      {/* Header: Drag handle, coordinates, case transforms, reset & char count */}
+      <div className="pj-inline-header">
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+          <button
+            type="button"
+            className="pj-mini-btn"
+            style={{ cursor: "grab" }}
+            aria-label="Drag to reposition text"
+            title="Drag to move on page"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.currentTarget.setPointerCapture(e.pointerId);
+              dragStartRef.current = { x: e.clientX, y: e.clientY };
+            }}
+            onPointerMove={(e) => {
+              if (!dragStartRef.current) return;
+              onDragDelta?.(e.clientX - dragStartRef.current.x, e.clientY - dragStartRef.current.y);
+            }}
+            onPointerUp={(e) => {
+              if (!dragStartRef.current) return;
+              const dx = e.clientX - dragStartRef.current.x;
+              const dy = e.clientY - dragStartRef.current.y;
+              dragStartRef.current = null;
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                e.currentTarget.releasePointerCapture(e.pointerId);
+              }
+              onDragEnd?.(dx, dy);
+            }}
+          >
+            <Move size={11} aria-hidden="true" />
+            <span>Move</span>
+          </button>
+          <span className="pj-mono pj-inline-coords">
+            {Math.round(selectedObj.bounds.left)}, {Math.round(selectedObj.bounds.bottom)} pt
+          </span>
+        </div>
 
-      <input
-        type="text"
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+          <button
+            type="button"
+            className="pj-mini-btn pj-mono"
+            title="Convert to UPPERCASE"
+            onClick={() => setDraftText((t) => t.toUpperCase())}
+          >
+            AA
+          </button>
+          <button
+            type="button"
+            className="pj-mini-btn pj-mono"
+            title="Convert to lowercase"
+            onClick={() => setDraftText((t) => t.toLowerCase())}
+          >
+            aa
+          </button>
+          <button
+            type="button"
+            className="pj-mini-btn pj-mono"
+            title="Convert to Title Case"
+            onClick={() =>
+              setDraftText((t) =>
+                t.replace(/\S+/g, (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()),
+              )
+            }
+          >
+            Aa
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 22 }}
+            aria-label="Reset changes"
+            title="Reset text and style"
+            onClick={handleReset}
+          >
+            <RotateCcw size={11} aria-hidden="true" />
+          </button>
+          <span className="pj-mono pj-inline-coords">{draftText.length} ch</span>
+        </div>
+      </div>
+
+      {/* Spacious Resizable Multi-Line Textarea */}
+      <textarea
+        ref={textareaRef}
         autoFocus
+        rows={3}
         dir={activeDraftIsRtl || selectedObj.isRtl ? "rtl" : "ltr"}
-        className="pj-inline-input"
+        className="pj-inline-textarea"
         data-testid="inline-text-input"
         value={draftText}
         onChange={(e) => setDraftText(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && (!e.shiftKey || e.metaKey || e.ctrlKey)) {
             e.preventDefault();
-            onApply(draftText);
+            triggerApply();
           } else if (e.key === "Escape") {
             e.preventDefault();
             onCancel();
@@ -169,47 +630,320 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
         }}
       />
 
-      {userFonts.length > 0 && (
-        <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "0.75rem" }}>
-          <span style={{ color: "var(--text-muted)" }}>Custom font:</span>
+      {/* Row 1: Font Family, Upload, Size Stepper & Bold/Italic/Outline */}
+      <div className="pj-editor-row">
+        <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1, minWidth: 160 }}>
           <select
-            value={selectedUserFont}
-            onChange={(e) => onSelectUserFont(e.target.value)}
-            style={{
-              flex: 1,
-              minHeight: 28,
-              borderRadius: 4,
-              border: "1px solid var(--border-strong)",
-              background: "var(--bg-canvas)",
-              color: "var(--text-primary)",
-              fontSize: "0.75rem",
+            className="pj-select"
+            aria-label="Font family"
+            value={fontChoice}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFontChoice(val);
+              onSelectUserFont(val.startsWith("user:") ? val.slice(5) : "");
             }}
           >
-            <option value="">Auto (match original font)</option>
-            {userFonts.map((uf) => (
-              <option key={uf.name} value={uf.name}>
-                {uf.name}
-              </option>
-            ))}
+            <option value="">Original ({selectedObj.fontFamily || selectedObj.fontName})</option>
+            <optgroup label="Bundled offline fonts">
+              {BUNDLED_FONT_CHOICES.map((f) => (
+                <option key={f.key} value={`fallback:${f.key}`}>
+                  {f.label}
+                </option>
+              ))}
+            </optgroup>
+            {userFonts.length > 0 && (
+              <optgroup label="Uploaded fonts">
+                {userFonts.map((uf) => (
+                  <option key={uf.name} value={`user:${uf.name}`}>
+                    {uf.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
           </select>
-        </label>
-      )}
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 26, height: 26, border: "1px solid var(--border-hairline)", background: "var(--bg-elevated)", flexShrink: 0 }}
+            aria-label="Upload custom font"
+            title="Upload custom .ttf / .otf font"
+            onClick={onUploadFontClick}
+          >
+            <Upload size={12} aria-hidden="true" />
+          </button>
+        </div>
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-          {activeDraftIsRtl || selectedObj.isRtl ? "Right-to-left ready · Press Enter" : "Press Enter to apply · Esc to cancel"}
-        </span>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button type="button" className="pj-btn" onClick={onCancel}>
+        <div className="pj-stepper">
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 24 }}
+            aria-label="Decrease font size"
+            title="Decrease size (Shift = 5pt)"
+            onClick={(e) => setDraftSize((s) => Number(Math.max(4, s - (e.shiftKey ? 5 : 1)).toFixed(1)))}
+          >
+            <Minus size={11} aria-hidden="true" />
+          </button>
+          <input
+            type="number"
+            className="pj-mono pj-size-input"
+            aria-label="Font size in points"
+            min={4}
+            max={144}
+            step={0.5}
+            value={draftSize}
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              if (Number.isFinite(v)) {
+                setDraftSize(Math.max(4, Math.min(144, v)));
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 24 }}
+            aria-label="Increase font size"
+            title="Increase size (Shift = 5pt)"
+            onClick={(e) => setDraftSize((s) => Number(Math.min(144, s + (e.shiftKey ? 5 : 1)).toFixed(1)))}
+          >
+            <Plus size={11} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="pj-seg-group" role="group" aria-label="Text style">
+          <button
+            type="button"
+            className="pj-seg-btn"
+            aria-pressed={draftBold}
+            aria-label="Toggle bold"
+            title="Bold"
+            onClick={() => setDraftBold((v) => !v)}
+          >
+            <Bold size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-seg-btn"
+            aria-pressed={draftItalic}
+            aria-label="Toggle italic"
+            title="Italic"
+            onClick={() => setDraftItalic((v) => !v)}
+          >
+            <Italic size={12} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-seg-btn"
+            aria-pressed={draftOutline}
+            aria-label="Toggle outline stroke"
+            title="Outline text"
+            onClick={() => setDraftOutline((v) => !v)}
+          >
+            <TypeOutline size={12} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Row 2: Color Swatches, Picker, Hex & Opacity */}
+      <div className="pj-editor-row">
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
+          {QUICK_COLOR_SWATCHES.map((sw) => (
+            <button
+              key={sw}
+              type="button"
+              className="pj-swatch"
+              data-active={draftColor.toLowerCase() === sw ? "true" : "false"}
+              aria-label={`Set text color ${sw}`}
+              style={{
+                background: sw,
+                borderColor: sw === "#ffffff" ? "var(--border-strong)" : "rgba(128, 128, 128, 0.32)",
+              }}
+              onClick={() => setDraftColor(sw)}
+            />
+          ))}
+          <label className="pj-color-wheel" title="Custom color">
+            <input
+              type="color"
+              value={draftColor}
+              onChange={(e) => setDraftColor(e.target.value)}
+              aria-label="Pick custom text color"
+            />
+          </label>
+          <span className="pj-mono pj-inline-coords" style={{ minWidth: 52 }}>
+            {draftColor.toUpperCase()}
+          </span>
+        </div>
+
+        <label className="pj-slider-field" title="Text opacity">
+          <span className="pj-field-label">Opacity</span>
+          <input
+            type="range"
+            className="pj-range"
+            min={10}
+            max={100}
+            step={5}
+            value={draftOpacity}
+            aria-label="Text opacity percentage"
+            onChange={(e) => setDraftOpacity(Number(e.target.value))}
+          />
+          <span className="pj-mono pj-field-val">{draftOpacity}%</span>
+        </label>
+      </div>
+
+      {/* Row 3: Width Scale, Rotation Angle, Nudge, Duplicate & Delete */}
+      <div className="pj-editor-row">
+        <label className="pj-slider-field" title="Horizontal width scale (double-click readout to reset)">
+          <span className="pj-field-label">Width</span>
+          <input
+            type="range"
+            className="pj-range"
+            min={75}
+            max={130}
+            step={5}
+            value={draftScalePct}
+            aria-label="Horizontal width scale percentage"
+            onChange={(e) => setDraftScalePct(Number(e.target.value))}
+          />
+          <span
+            className="pj-mono pj-field-val"
+            style={{ cursor: "pointer" }}
+            title="Double-click to reset to 100%"
+            onDoubleClick={() => setDraftScalePct(100)}
+          >
+            {draftScalePct}%
+          </span>
+        </label>
+
+        <div className="pj-stepper" title="Rotation angle (Shift = 1°, click value to reset)">
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 20, height: 22 }}
+            aria-label="Rotate counter-clockwise"
+            onClick={(e) => setDraftAngle((a) => Math.max(-180, a - (e.shiftKey ? 1 : 15)))}
+          >
+            <Minus size={10} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-mono pj-angle-btn"
+            aria-label="Reset rotation angle"
+            title="Click to reset to 0°"
+            onClick={() => setDraftAngle(0)}
+          >
+            {draftAngle}°
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 20, height: 22 }}
+            aria-label="Rotate clockwise"
+            onClick={(e) => setDraftAngle((a) => Math.min(180, a + (e.shiftKey ? 1 : 15)))}
+          >
+            <Plus size={10} aria-hidden="true" />
+          </button>
+        </div>
+
+        <span className="pj-vdiv" aria-hidden="true" />
+
+        <div className="pj-nudge-group">
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 22 }}
+            aria-label="Nudge left"
+            title="Nudge left (Shift = 10pt)"
+            onClick={(e) => onNudge(e.shiftKey ? -10 : -2, 0)}
+          >
+            <ArrowLeft size={11} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 22 }}
+            aria-label="Nudge up"
+            title="Nudge up (Shift = 10pt)"
+            onClick={(e) => onNudge(0, e.shiftKey ? 10 : 2)}
+          >
+            <ArrowUp size={11} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 22 }}
+            aria-label="Nudge down"
+            title="Nudge down (Shift = 10pt)"
+            onClick={(e) => onNudge(0, e.shiftKey ? -10 : -2)}
+          >
+            <ArrowDown size={11} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 22, height: 22 }}
+            aria-label="Nudge right"
+            title="Nudge right (Shift = 10pt)"
+            onClick={(e) => onNudge(e.shiftKey ? 10 : 2, 0)}
+          >
+            <ArrowRight size={11} aria-hidden="true" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="pj-icon-btn"
+          style={{ width: 24, height: 24 }}
+          aria-label="Duplicate text object"
+          title="Duplicate text below"
+          onClick={onDuplicate}
+        >
+          <Copy size={12} aria-hidden="true" />
+        </button>
+
+        <button
+          type="button"
+          className="pj-icon-btn pj-danger-icon-btn"
+          style={{ width: 24, height: 24 }}
+          aria-label="Delete text object"
+          title="Delete text"
+          onClick={onDelete}
+        >
+          <Trash2 size={12} aria-hidden="true" />
+        </button>
+      </div>
+
+      {/* Footer: Live Font Match Badge + Cancel / Apply */}
+      <div className="pj-editor-footer">
+        <div style={{ flex: 1, minWidth: 0, overflow: "hidden" }}>
+          <FontBadge
+            compact
+            fontName={selectedObj.fontFamily || selectedObj.fontName}
+            fontSizePt={draftSize}
+            isEmbedded={selectedObj.isEmbedded}
+            isSubset={selectedObj.isSubset}
+            lastReport={liveReport}
+            onUploadFontClick={onUploadFontClick}
+          />
+        </div>
+        <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+          <button
+            type="button"
+            className="pj-btn pj-btn-ghost"
+            style={{ minHeight: 28, padding: "0 9px", fontSize: "0.76rem" }}
+            title="Esc"
+            onClick={onCancel}
+          >
             Cancel
           </button>
           <button
             type="button"
             className="pj-btn pj-btn-primary"
             data-testid="apply-edit-btn"
-            onClick={() => onApply(draftText)}
+            style={{ minHeight: 28, padding: "0 14px", fontSize: "0.76rem" }}
+            title="Enter"
+            onClick={triggerApply}
           >
-            <Icon icon={checkIcon} width={14} height={14} aria-hidden="true" />
             Apply
           </button>
         </div>
@@ -231,19 +965,33 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 }) => {
   const storage = useMemo(() => storageAdapter ?? new LocalDraftStorageAdapter(), [storageAdapter]);
   const engineRef = useRef<PdfJutsuEngine | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const viewportRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mergeInputRef = useRef<HTMLInputElement | null>(null);
   const fontInputRef = useRef<HTMLInputElement | null>(null);
   const signedDialogRef = useRef<HTMLDialogElement | null>(null);
+  const passwordDialogRef = useRef<HTMLDialogElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const draftTimerRef = useRef<number | null>(null);
+  const zoomRenderTimerRef = useRef<number | null>(null);
+  const [pageJumpDraft, setPageJumpDraft] = useState("1");
+  const [pendingLockedDoc, setPendingLockedDoc] = useState<{
+    bytes: Uint8Array;
+    fileName: string;
+    filePath?: string;
+  } | null>(null);
+  const [passwordInput, setPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   const [themePref, setThemePref] = useState<ThemePreference>(() =>
     typeof window !== "undefined" ? readStoredTheme() : "system",
   );
   const [engineReady, setEngineReady] = useState(false);
-  const [busyLabel, setBusyLabel] = useState<string | null>("Opening offline studio...");
+  const [renderBackend, setRenderBackend] = useState<RenderBackend>("webgl2");
+  const [perfMetrics, setPerfMetrics] = useState<EnginePerformanceMetrics | null>(null);
+  const [busyLabel, setBusyLabel] = useState<string | null>("Initializing local PDFium WASM engine...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusToast, setStatusToast] = useState<{ msg: string; undoable?: boolean } | null>(null);
+  const [statusToast, setStatusToast] = useState<string | null>(null);
 
   const [docInfo, setDocInfo] = useState<DocumentInspection | null>(null);
   const [docPath, setDocPath] = useState<string | undefined>(undefined);
@@ -252,8 +1000,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [bitmap, setBitmap] = useState<RenderedPageBitmap | null>(null);
   const [scale, setScale] = useState(1.25);
 
+  const [toolMode, setToolMode] = useState<"edit" | "add-text">("edit");
   const [selectedObj, setSelectedObj] = useState<EditableTextObject | null>(null);
+  const [selectedNonText, setSelectedNonText] = useState<EditablePageObject | null>(null);
+  const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
+  const nonTextDragStartRef = useRef<{ x: number; y: number } | null>(null);
+
   const [lastFontReport, setLastFontReport] = useState<FontMatchReport | null>(null);
+  const [lastEditedFontSize, setLastEditedFontSize] = useState<number>(12);
   const [selectedUserFont, setSelectedUserFont] = useState<string>("");
   const [userFonts, setUserFonts] = useState<Array<{ name: string; family: string }>>([]);
 
@@ -265,20 +1019,42 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [isDragging, setIsDragging] = useState(false);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [savedDrafts, setSavedDrafts] = useState<Array<{ docId: string; meta: Record<string, unknown> }>>([]);
 
-  const notify = useCallback((msg: string, undoable = false) => {
-    setStatusToast({ msg, undoable });
+  // Thumbnails (lazy, invalidated on docVersion change)
+  const [docVersion, setDocVersion] = useState(0);
+  const [thumbnails, setThumbnails] = useState<Record<number, string>>({});
+
+  // In-document local search
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchMatches, setSearchMatches] = useState<TextSearchMatch[]>([]);
+  const [searchActiveIdx, setSearchActiveIdx] = useState(0);
+
+  const notify = useCallback((msg: string) => {
+    setStatusToast(msg);
     window.setTimeout(() => {
-      setStatusToast((cur) => (cur?.msg === msg ? null : cur));
-    }, 4200);
+      setStatusToast((cur) => (cur === msg ? null : cur));
+    }, 3600);
   }, []);
 
-  // Initialize theme + engine + bundled offline Tier 4 fallback fonts
   useEffect(() => {
     applyThemePreference(themePref);
   }, [themePref]);
 
+  // Warn before closing tab with unsaved changes
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [hasUnsavedChanges]);
+
+  // Initialize local PDFium + HarfBuzz WASM engine & offline Tier 4 fonts
   useEffect(() => {
     let cancelled = false;
     const engine = new PdfJutsuEngine({ wasmBinary, fontAdapter, storageAdapter: storage });
@@ -331,76 +1107,212 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     };
   }, [wasmBinary, fontAdapter, storage, fallbackFontUrls]);
 
+  const scheduleLocalDraft = useCallback(
+    (fileName: string, pageCount: number, byteLengthHint = 0) => {
+      if (draftTimerRef.current !== null) {
+        window.clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      if (byteLengthHint > MAX_AUTOSAVE_DRAFT_BYTES) return;
+      const docId = makeDraftId(fileName);
+      draftTimerRef.current = window.setTimeout(() => {
+        draftTimerRef.current = null;
+        const engine = engineRef.current;
+        if (!engine) return;
+        try {
+          const bytes = engine.saveDocument();
+          if (bytes.byteLength > MAX_AUTOSAVE_DRAFT_BYTES) return;
+          void storage
+            .saveDraft(docId, bytes, { fileName, pageCount })
+            .then(() => storage.listDrafts())
+            .then(async (drafts) => {
+              if (drafts.length > MAX_LOCAL_DRAFTS) {
+                for (const stale of drafts.slice(MAX_LOCAL_DRAFTS)) {
+                  await storage.deleteDraft(stale.docId).catch(() => {});
+                }
+                setSavedDrafts(drafts.slice(0, MAX_LOCAL_DRAFTS));
+              } else {
+                setSavedDrafts(drafts);
+              }
+            })
+            .catch(() => {});
+        } catch {
+          // Ignore draft serialization failure if doc was closed
+        }
+      }, 700);
+    },
+    [storage],
+  );
+
+  // Clean up debounce timers on unmount
+  useEffect(() => {
+    return () => {
+      if (draftTimerRef.current !== null) window.clearTimeout(draftTimerRef.current);
+      if (zoomRenderTimerRef.current !== null) window.clearTimeout(zoomRenderTimerRef.current);
+    };
+  }, []);
+
+  // Keep bottom page-jump input synced with current pageIndex
+  useEffect(() => {
+    setPageJumpDraft(String(pageIndex + 1));
+  }, [pageIndex]);
+
   const refreshPageView = useCallback(
-    (targetPage: number, targetScale: number, captureBaseline = false) => {
+    (targetPage: number, targetScale: number, captureBaseline = false): PageInspection | null => {
       const engine = engineRef.current;
-      if (!engine) return;
+      if (!engine) return null;
       const pInfo = engine.inspectPage(targetPage);
       const renderScale = getBackingScale(targetScale);
       const bmp = engine.renderPage(targetPage, renderScale, { captureBaseline });
       setPageInfo(pInfo);
       setBitmap(bmp);
+      setPerfMetrics(engine.getPerformanceMetrics());
       setCanUndo(engine.canUndo());
       setCanRedo(engine.canRedo());
+      return pInfo;
     },
     [],
   );
 
-  // Paint rendered HiDPI RGBA bitmap into the visible <canvas> without double-copying
+  // Viewport-driven thumbnail request using dedicated non-polluting thumbnailCache
+  const requestThumbnail = useCallback((idx: number) => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    window.setTimeout(() => {
+      if (!engineRef.current) return;
+      try {
+        const bmp = engineRef.current.renderThumbnail(idx, 0.22);
+        const url = bitmapToDataUrl(bmp);
+        if (url) {
+          setThumbnails((prev) => (prev[idx] === url ? prev : { ...prev, [idx]: url }));
+        }
+      } catch {
+        // Ignore single thumbnail error
+      }
+    }, 0);
+  }, []);
+
+  // Idle adjacent-page prefetch so Next Page renders instantaneously on-device
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !bitmap) return;
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext("2d", { alpha: false });
-    if (!ctx) return;
-    const img = new ImageData(
-      new Uint8ClampedArray(bitmap.rgba.buffer as ArrayBuffer, bitmap.rgba.byteOffset, bitmap.rgba.byteLength),
-      bitmap.width,
-      bitmap.height,
-    );
-    ctx.putImageData(img, 0, 0);
-  }, [bitmap]);
+    if (!docInfo || !engineRef.current || pageIndex + 1 >= docInfo.pageCount) return;
+    const nextPage = pageIndex + 1;
+    const targetScale = getBackingScale(scale);
+    let cancelled = false;
+    const run = () => {
+      if (cancelled || !engineRef.current) return;
+      try {
+        engineRef.current.inspectPage(nextPage);
+        engineRef.current.renderPage(nextPage, targetScale);
+      } catch {
+        // Non-fatal background prefetch
+      }
+    };
+    const w = window as unknown as {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === "function") {
+      const id = w.requestIdleCallback(run, { timeout: 600 });
+      return () => {
+        cancelled = true;
+        w.cancelIdleCallback?.(id);
+      };
+    }
+    const timer = window.setTimeout(run, 120);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [docInfo, pageIndex, scale, docVersion]);
+
+  // Clear thumbnail cache on docVersion change
+  useEffect(() => {
+    setThumbnails({});
+  }, [docVersion]);
 
   const openPdfBytes = useCallback(
-    async (bytes: Uint8Array, fileName: string, filePath?: string) => {
+    async (bytes: Uint8Array, fileName: string, filePath?: string, password = "") => {
       const engine = engineRef.current;
       if (!engine) return;
       setErrorMsg(null);
       setBusyLabel(`Opening ${fileName}...`);
       setSelectedObj(null);
+      setSelectedNonText(null);
+      setDragOffset(null);
       setLastFontReport(null);
       setShowDiff(false);
+      setToolMode("edit");
+      setSearchOpen(false);
+      setSearchQuery("");
+      setSearchMatches([]);
       try {
-        const summary = await engine.openDocument(bytes, fileName);
+        const summary = await engine.openDocument(bytes, fileName, password);
+        setPendingLockedDoc(null);
+        setPasswordInput("");
+        setPasswordError(null);
+        passwordDialogRef.current?.close();
         setDocInfo(summary);
         setDocPath(filePath);
         setPageIndex(0);
+        setHasUnsavedChanges(false);
+        setDocVersion((v) => v + 1);
         refreshPageView(0, scale, true);
-        // Save local crash-safe draft snapshot asynchronously so UI stays instant
-        window.setTimeout(() => {
-          void storage
-            .saveDraft("latest", bytes, { fileName, pageCount: summary.pageCount })
-            .then(() => storage.listDrafts())
-            .then((drafts) => setSavedDrafts(drafts))
-            .catch(() => {});
-        }, 50);
-        notify(`Opened ${fileName} (${summary.pageCount} page${summary.pageCount === 1 ? "" : "s"}) — 100% offline`);
+        scheduleLocalDraft(fileName, summary.pageCount, summary.byteLength);
+        notify(`Opened ${fileName} (${summary.pageCount} page${summary.pageCount === 1 ? "" : "s"})`);
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : "Could not open PDF file.");
+        const msg = err instanceof Error ? err.message : "Could not open PDF file.";
+        if (msg.includes("PDF_PASSWORD_REQUIRED")) {
+          setPendingLockedDoc({ bytes, fileName, filePath });
+          setPasswordError(password ? "Incorrect password. Try again." : null);
+          window.setTimeout(() => passwordDialogRef.current?.showModal(), 0);
+        } else {
+          setErrorMsg(msg);
+        }
       } finally {
         setBusyLabel(null);
       }
     },
-    [notify, refreshPageView, scale, storage],
+    [notify, refreshPageView, scale, scheduleLocalDraft],
   );
 
-  // Open initial document automatically when provided by host (e.g. Desktop file association / Extension tab)
+  // Open initial document automatically when provided by host
   useEffect(() => {
     if (engineReady && initialDocument && !docInfo) {
       void openPdfBytes(initialDocument.bytes, initialDocument.fileName, initialDocument.filePath);
     }
   }, [engineReady, initialDocument, docInfo, openPdfBytes]);
+
+  const handleCloseDocument = useCallback(() => {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    if (zoomRenderTimerRef.current !== null) {
+      window.clearTimeout(zoomRenderTimerRef.current);
+      zoomRenderTimerRef.current = null;
+    }
+    engineRef.current?.closeDocument();
+    setDocInfo(null);
+    setDocPath(undefined);
+    setPageInfo(null);
+    setBitmap(null);
+    setSelectedObj(null);
+    setSelectedNonText(null);
+    setDragOffset(null);
+    setLastFontReport(null);
+    setShowDiff(false);
+    setShowRail(false);
+    setShowInspector(false);
+    setSearchOpen(false);
+    setSearchQuery("");
+    setSearchMatches([]);
+    setToolMode("edit");
+    setCanUndo(false);
+    setCanRedo(false);
+    setHasUnsavedChanges(false);
+    setThumbnails({});
+    notify("Closed document");
+  }, [notify]);
 
   const handleOpenPicker = useCallback(async () => {
     if (fileAdapter) {
@@ -413,42 +1325,156 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     fileInputRef.current?.click();
   }, [fileAdapter, openPdfBytes]);
 
-  const handleApplyEdit = useCallback(async (nextText: string) => {
+  const handlePreviewFont = useCallback(
+    async (
+      objectId: string,
+      draftText: string,
+      opts?: {
+        preferredUserFontName?: string;
+        preferredFallbackKey?: FallbackFontKey;
+        bold?: boolean;
+        italic?: boolean;
+      },
+    ) => {
+      const engine = engineRef.current;
+      if (!engine) return null;
+      try {
+        return await engine.previewFontMatch(pageIndex, objectId, draftText, opts);
+      } catch {
+        return null;
+      }
+    },
+    [pageIndex],
+  );
+
+  const handleApplyEdit = useCallback(
+    async (nextText: string, opts?: EditTextOptions) => {
+      const engine = engineRef.current;
+      if (!engine || !selectedObj || !docInfo) return;
+      if (nextText === selectedObj.text && !opts) {
+        setSelectedObj(null);
+        return;
+      }
+      setBusyLabel("Applying in-place edit...");
+      setErrorMsg(null);
+      try {
+        const renderScale = getBackingScale(scale);
+        const res = await engine.editText(pageIndex, selectedObj.id, nextText, {
+          ...opts,
+          baselineScale: renderScale,
+        });
+        setLastFontReport(res.fontReport);
+        setLastEditedFontSize(res.fontSize ?? selectedObj.fontSize);
+        setSelectedObj(null);
+        setDragOffset(null);
+        setHasUnsavedChanges(true);
+        setDocVersion((v) => v + 1);
+        refreshPageView(pageIndex, scale);
+        scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+        notify(
+          res.fontReport.tier === 1
+            ? `Updated · ${res.fontReport.originalNormalizedFamily || res.fontReport.originalFontName}`
+            : `Updated · ${res.fontReport.resolvedFontName}`,
+        );
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Edit failed.");
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
+  );
+
+  const handleDuplicateSelectedText = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine || !selectedObj || !docInfo) return;
-    if (nextText === selectedObj.text && !selectedUserFont) {
-      setSelectedObj(null);
-      return;
-    }
-    setBusyLabel("Applying in-place edit...");
+    setBusyLabel("Duplicating text...");
     setErrorMsg(null);
     try {
-      const renderScale = getBackingScale(scale);
-      const res = await engine.editText(pageIndex, selectedObj.id, nextText, {
-        preferredUserFontName: selectedUserFont || undefined,
-        baselineScale: renderScale,
-      });
+      const dyPt = -Math.max(14, selectedObj.fontSize * 1.35);
+      const res = await engine.duplicateTextObject(pageIndex, selectedObj.id, 0, dyPt);
+      const updated = refreshPageView(pageIndex, scale);
+      const created =
+        updated?.textObjects.find((o) => o.id === res.objectId) ??
+        updated?.textObjects[updated.textObjects.length - 1] ??
+        null;
+      setSelectedObj(created);
+      setDragOffset(null);
       setLastFontReport(res.fontReport);
-      setSelectedObj(null);
-      refreshPageView(pageIndex, scale);
-      const saved = engine.saveDocument();
-      window.setTimeout(() => {
-        void storage
-          .saveDraft("latest", saved, { fileName: docInfo.fileName, pageCount: docInfo.pageCount })
-          .catch(() => {});
-      }, 50);
-      notify(
-        res.fontReport.tier === 1
-          ? `Updated with original font (${res.fontReport.originalNormalizedFamily})`
-          : `Updated using close match (${res.fontReport.resolvedFontName})`,
-        true,
-      );
+      setHasUnsavedChanges(true);
+      setDocVersion((v) => v + 1);
+      scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+      notify("Duplicated text object");
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Edit failed.");
+      setErrorMsg(err instanceof Error ? err.message : "Could not duplicate text.");
     } finally {
       setBusyLabel(null);
     }
-  }, [docInfo, notify, pageIndex, refreshPageView, scale, selectedObj, selectedUserFont, storage]);
+  }, [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj]);
+
+  const handleNudgeSelectedText = useCallback(
+    (dxPt: number, dyPt: number) => {
+      const engine = engineRef.current;
+      if (!engine || !selectedObj || !docInfo) return;
+      try {
+        engine.moveObject(pageIndex, selectedObj.objectIndex, dxPt, dyPt);
+        const updated = refreshPageView(pageIndex, scale);
+        const nextObj = updated?.textObjects.find((o) => o.objectIndex === selectedObj.objectIndex) ?? null;
+        setSelectedObj(nextObj);
+        setHasUnsavedChanges(true);
+        setDocVersion((v) => v + 1);
+        scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not move text.");
+      }
+    },
+    [docInfo, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
+  );
+
+  const handleDeleteSelectedText = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !selectedObj || !docInfo) return;
+    try {
+      engine.deleteObject(pageIndex, selectedObj.objectIndex);
+      setSelectedObj(null);
+      setDragOffset(null);
+      setHasUnsavedChanges(true);
+      setDocVersion((v) => v + 1);
+      refreshPageView(pageIndex, scale);
+      scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+      notify("Deleted text object (Cmd/Ctrl+Z to undo)");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Could not delete text.");
+    }
+  }, [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj]);
+
+  const handleAddTextAtPoint = useCallback(
+    async (xPt: number, yPt: number, defaultText = "New text") => {
+      const engine = engineRef.current;
+      if (!engine || !docInfo) return;
+      setBusyLabel("Adding text...");
+      try {
+        const res = await engine.addOverlayText(pageIndex, defaultText, xPt, yPt, 13);
+        const updated = refreshPageView(pageIndex, scale);
+        const created = updated?.textObjects.find((o) => o.id === res.objectId) ??
+          updated?.textObjects[updated.textObjects.length - 1] ?? null;
+        setToolMode("edit");
+        setSelectedNonText(null);
+        setSelectedObj(created);
+        setLastFontReport(res.fontReport);
+        setLastEditedFontSize(res.fontSize ?? 13);
+        setHasUnsavedChanges(true);
+        setDocVersion((v) => v + 1);
+        scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+        notify("Placed new text — type your content and press Enter");
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not add text.");
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft],
+  );
 
   const performSave = useCallback(
     async (forceCopy: boolean) => {
@@ -470,15 +1496,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             notify(`Saved ${suggestedName} locally`);
           }
         } else {
-          const blob = new Blob([bytes as BlobPart], { type: "application/pdf" });
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = suggestedName;
-          a.click();
-          URL.revokeObjectURL(url);
+          downloadBlob(bytes, suggestedName);
           notify(`Downloaded ${suggestedName} — zero cloud upload`);
         }
+        setHasUnsavedChanges(false);
         const diff = engine.computePageDiff(pageIndex, getBackingScale(scale));
         setDiffReport(diff);
         setShowDiff(true);
@@ -508,6 +1529,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
     setPageIndex(nextIdx);
     setSelectedObj(null);
+    setSelectedNonText(null);
+    setDragOffset(null);
+    setDocVersion((v) => v + 1);
     refreshPageView(nextIdx, scale);
     notify("Undid last change");
   }, [notify, pageIndex, refreshPageView, scale]);
@@ -520,6 +1544,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
     setPageIndex(nextIdx);
     setSelectedObj(null);
+    setSelectedNonText(null);
+    setDragOffset(null);
+    setDocVersion((v) => v + 1);
     refreshPageView(nextIdx, scale);
     notify("Redid change");
   }, [notify, pageIndex, refreshPageView, scale]);
@@ -528,6 +1555,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     const engine = engineRef.current;
     if (!engine || !docInfo) return;
     const nextRot = engine.rotatePage(pageIndex, 90);
+    setHasUnsavedChanges(true);
+    setDocVersion((v) => v + 1);
     refreshPageView(pageIndex, scale);
     notify(`Rotated page ${pageIndex + 1} to ${nextRot}°`);
   }, [docInfo, notify, pageIndex, refreshPageView, scale]);
@@ -543,10 +1572,28 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       const summary = await engine.reorderPages(order);
       setDocInfo(summary);
       setPageIndex(toIdx);
+      setHasUnsavedChanges(true);
+      setDocVersion((v) => v + 1);
       refreshPageView(toIdx, scale);
       notify(`Moved page ${fromIdx + 1} to position ${toIdx + 1}`);
     },
     [docInfo, notify, refreshPageView, scale],
+  );
+
+  const handleExtractPage = useCallback(
+    async (idx: number) => {
+      const engine = engineRef.current;
+      if (!engine || !docInfo) return;
+      try {
+        const bytes = await engine.extractPages([idx]);
+        const stem = docInfo.fileName.replace(/\.pdf$/i, "");
+        downloadBlob(bytes, `${stem}-page-${idx + 1}.pdf`);
+        notify(`Extracted page ${idx + 1} locally`);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Could not extract page.");
+      }
+    },
+    [docInfo, notify],
   );
 
   const handleDeletePage = useCallback(
@@ -557,26 +1604,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       setDocInfo(summary);
       const nextIdx = Math.min(idx, summary.pageCount - 1);
       setPageIndex(nextIdx);
+      setHasUnsavedChanges(true);
+      setDocVersion((v) => v + 1);
       refreshPageView(nextIdx, scale);
       notify(`Deleted page ${idx + 1}`);
     },
     [docInfo, notify, refreshPageView, scale],
   );
-
-  const handleAddScannedOverlay = useCallback(async () => {
-    const engine = engineRef.current;
-    if (!engine || !pageInfo) return;
-    setBusyLabel("Adding overlay text...");
-    try {
-      await engine.addOverlayText(pageIndex, "New text overlay (click to edit)", 72, pageInfo.heightPt - 96, 13);
-      refreshPageView(pageIndex, scale);
-      notify("Added editable text overlay on scanned page");
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Could not add overlay text.");
-    } finally {
-      setBusyLabel(null);
-    }
-  }, [notify, pageIndex, pageInfo, refreshPageView, scale]);
 
   const handleUploadUserFont = useCallback(
     async (file: File) => {
@@ -601,40 +1635,190 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const changeZoom = useCallback(
     (nextScale: number) => {
       const clamped = Math.max(0.6, Math.min(2.5, Number(nextScale.toFixed(2))));
+      // Immediate GPU texture scale at 60fps; debounce HiDPI WASM re-render
       setScale(clamped);
+      if (zoomRenderTimerRef.current !== null) {
+        window.clearTimeout(zoomRenderTimerRef.current);
+      }
       if (docInfo) {
-        refreshPageView(pageIndex, clamped);
+        zoomRenderTimerRef.current = window.setTimeout(() => {
+          zoomRenderTimerRef.current = null;
+          refreshPageView(pageIndex, clamped);
+        }, 80);
       }
     },
     [docInfo, pageIndex, refreshPageView],
   );
 
-  // Global keyboard shortcuts (Cmd/Ctrl+K, Cmd/Ctrl+Z, Cmd/Ctrl+S, +/-)
+  const handleFitWidth = useCallback(() => {
+    const vp = viewportRef.current;
+    if (!vp || !pageInfo) return;
+    const target = (vp.clientWidth - 48) / pageInfo.widthPt;
+    changeZoom(target);
+  }, [changeZoom, pageInfo]);
+
+  const goToPage = useCallback(
+    (target: number) => {
+      if (!docInfo) return;
+      if (zoomRenderTimerRef.current !== null) {
+        window.clearTimeout(zoomRenderTimerRef.current);
+        zoomRenderTimerRef.current = null;
+      }
+      const clamped = Math.max(0, Math.min(docInfo.pageCount - 1, target));
+      setPageIndex(clamped);
+      setSelectedObj(null);
+      setSelectedNonText(null);
+      setDragOffset(null);
+      refreshPageView(clamped, scale, true);
+    },
+    [docInfo, refreshPageView, scale],
+  );
+
+  // Debounced local full-document search (120ms) backed by persistent pageTextCache
+  useEffect(() => {
+    if (!searchOpen || !docInfo || !engineRef.current) {
+      setSearchMatches([]);
+      setSearchActiveIdx(0);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!engineRef.current) return;
+      const hits = engineRef.current.searchText(searchQuery);
+      setSearchMatches(hits);
+      setSearchActiveIdx(0);
+      if (hits.length > 0 && hits[0]!.pageIndex !== pageIndex) {
+        goToPage(hits[0]!.pageIndex);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, searchOpen, docInfo, docVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const jumpToSearchMatch = useCallback(
+    (delta: -1 | 1) => {
+      if (searchMatches.length === 0) return;
+      const next = (searchActiveIdx + delta + searchMatches.length) % searchMatches.length;
+      setSearchActiveIdx(next);
+      const hit = searchMatches[next]!;
+      if (hit.pageIndex !== pageIndex) {
+        goToPage(hit.pageIndex);
+      }
+    },
+    [goToPage, pageIndex, searchActiveIdx, searchMatches],
+  );
+
+  const activeSearchMatch = searchMatches[searchActiveIdx] ?? null;
+
+  // Global keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+
       if (mod && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setCmdOpen((v) => !v);
+      } else if (mod && e.key.toLowerCase() === "f" && docInfo) {
+        e.preventDefault();
+        setSearchOpen(true);
+        window.setTimeout(() => searchInputRef.current?.focus(), 0);
       } else if (mod && e.key.toLowerCase() === "s" && docInfo) {
         e.preventDefault();
         handleSaveClick();
       } else if (mod && e.key.toLowerCase() === "z" && !e.shiftKey && docInfo && !selectedObj) {
         e.preventDefault();
         handleUndo();
-      } else if (mod && e.key.toLowerCase() === "z" && e.shiftKey && docInfo && !selectedObj) {
+      } else if (
+        ((mod && e.key.toLowerCase() === "z" && e.shiftKey) || (mod && e.key.toLowerCase() === "y")) &&
+        docInfo &&
+        !selectedObj
+      ) {
         e.preventDefault();
         handleRedo();
+      } else if (!mod && !isTyping) {
+        const k = e.key.toLowerCase();
+        if (k === "o") {
+          e.preventDefault();
+          void handleOpenPicker();
+        } else if (k === "t" && docInfo) {
+          e.preventDefault();
+          setToolMode((m) => (m === "add-text" ? "edit" : "add-text"));
+        } else if (k === "v" && docInfo) {
+          e.preventDefault();
+          setToolMode("edit");
+        } else if ((e.key === "+" || e.key === "=") && docInfo) {
+          e.preventDefault();
+          changeZoom(scale + 0.25);
+        } else if (e.key === "-" && docInfo) {
+          e.preventDefault();
+          changeZoom(scale - 0.25);
+        } else if (e.key === "0" && docInfo) {
+          e.preventDefault();
+          handleFitWidth();
+        } else if ((e.key === "PageDown" || e.key === "]") && docInfo) {
+          e.preventDefault();
+          goToPage(pageIndex + 1);
+        } else if ((e.key === "PageUp" || e.key === "[") && docInfo) {
+          e.preventDefault();
+          goToPage(pageIndex - 1);
+        }
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [docInfo, handleRedo, handleSaveClick, handleUndo, selectedObj]);
+  }, [
+    changeZoom,
+    docInfo,
+    goToPage,
+    handleFitWidth,
+    handleOpenPicker,
+    handleRedo,
+    handleSaveClick,
+    handleUndo,
+    pageIndex,
+    scale,
+    selectedObj,
+  ]);
+
+  // Ctrl/Cmd + wheel zoom on viewport
+  const handleViewportWheel = useCallback(
+    (e: React.WheelEvent<HTMLElement>) => {
+      if ((e.ctrlKey || e.metaKey) && docInfo) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        changeZoom(scale + delta);
+      }
+    },
+    [changeZoom, docInfo, scale],
+  );
 
   const commands: CommandItem[] = useMemo(
     () => [
       { id: "open", label: "Open local PDF...", shortcut: "O", onSelect: () => void handleOpenPicker() },
       { id: "save", label: "Save edited PDF", shortcut: "⌘S", disabled: !docInfo, onSelect: handleSaveClick },
+      { id: "close", label: "Close current PDF", disabled: !docInfo, onSelect: handleCloseDocument },
+      {
+        id: "find",
+        label: "Find text in PDF...",
+        shortcut: "⌘F",
+        disabled: !docInfo,
+        onSelect: () => {
+          setSearchOpen(true);
+          window.setTimeout(() => searchInputRef.current?.focus(), 0);
+        },
+      },
+      {
+        id: "add-text",
+        label: toolMode === "add-text" ? "Switch to Select / Edit mode" : "Add new text anywhere on page",
+        shortcut: "T",
+        disabled: !docInfo,
+        onSelect: () => setToolMode((m) => (m === "add-text" ? "edit" : "add-text")),
+      },
       {
         id: "diff",
         label: showDiff ? "Return to editor canvas" : "Compare Before / After diff",
@@ -649,9 +1833,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       { id: "undo", label: "Undo last edit", shortcut: "⌘Z", disabled: !canUndo, onSelect: handleUndo },
       { id: "redo", label: "Redo edit", shortcut: "⌘⇧Z", disabled: !canRedo, onSelect: handleRedo },
       { id: "rotate", label: "Rotate current page 90°", disabled: !docInfo, onSelect: handleRotatePage },
+      { id: "extract", label: `Extract page ${pageIndex + 1} as PDF`, disabled: !docInfo, onSelect: () => void handleExtractPage(pageIndex) },
       { id: "font", label: "Upload custom .ttf / .otf font (Tier 5)", onSelect: () => fontInputRef.current?.click() },
       { id: "zoom-in", label: "Zoom in", shortcut: "+", disabled: !docInfo, onSelect: () => changeZoom(scale + 0.25) },
       { id: "zoom-out", label: "Zoom out", shortcut: "-", disabled: !docInfo, onSelect: () => changeZoom(scale - 0.25) },
+      { id: "zoom-fit", label: "Fit page width", shortcut: "0", disabled: !docInfo, onSelect: handleFitWidth },
       {
         id: "theme",
         label: `Switch to ${getResolvedTheme(themePref) === "dark" ? "Light" : "Dark"} mode`,
@@ -663,6 +1849,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       canUndo,
       changeZoom,
       docInfo,
+      handleCloseDocument,
+      handleExtractPage,
+      handleFitWidth,
       handleOpenPicker,
       handleRedo,
       handleRotatePage,
@@ -672,6 +1861,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       scale,
       showDiff,
       themePref,
+      toolMode,
     ],
   );
 
@@ -706,6 +1896,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           if (f && engineRef.current && docInfo) {
             const summary = await engineRef.current.mergePdf(new Uint8Array(await f.arrayBuffer()));
             setDocInfo(summary);
+            setHasUnsavedChanges(true);
+            setDocVersion((v) => v + 1);
             refreshPageView(pageIndex, scale);
             notify(`Merged ${f.name} (${summary.pageCount} total pages)`);
           }
@@ -732,11 +1924,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             onClick={onBackHome}
             title={onBackHome ? "Back to pdfjutsu.com" : "PDFJutsu"}
           >
-            <svg width="24" height="24" viewBox="0 0 512 512" aria-hidden="true">
-              <rect x="20" y="20" width="472" height="472" rx="116" fill="#0B0B0D" />
-              <path d="M132 104C132 90.7452 142.745 80 156 80H292L380 168V248L244 384H156C142.745 384 132 373.255 132 360V104Z" fill="#F6F5F0" />
-              <path d="M292 80V152C292 160.837 299.163 168 308 168H380L292 80Z" fill="#CBC7BC" />
-              <path d="M380 286V396C380 415.882 363.882 432 344 432H234L380 286Z" fill="#E84A3A" />
+            <svg width="22" height="22" viewBox="0 0 512 512" aria-hidden="true">
+              <rect x="24" y="24" width="464" height="464" rx="108" fill="#0B0B0D" />
+              <path d="M144 108H296L368 180V404H144V108Z" fill="#F6F5F0" />
+              <rect x="180" y="220" width="112" height="22" rx="4" fill="#0B0B0D" />
+              <rect x="180" y="264" width="152" height="22" rx="4" fill="#D93829" />
+              <rect x="308" y="328" width="46" height="46" rx="8" fill="#D93829" />
             </svg>
             <span>
               PDF<span style={{ color: "var(--accent)" }}>Jutsu</span>
@@ -752,34 +1945,75 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 aria-pressed={showRail}
                 onClick={() => setShowRail((v) => !v)}
               >
-                <Icon icon={sidebarSimpleIcon} width={17} height={17} aria-hidden="true" />
+                <PanelLeft size={16} aria-hidden="true" />
               </button>
               <span
                 className="pj-mono pj-hide-mobile"
                 style={{
                   fontSize: "0.78rem",
                   color: "var(--text-secondary)",
-                  maxWidth: 200,
+                  maxWidth: 190,
                   overflow: "hidden",
                   textOverflow: "ellipsis",
                   whiteSpace: "nowrap",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
                 }}
-                title={docInfo.fileName}
+                title={hasUnsavedChanges ? `${docInfo.fileName} (unsaved changes)` : docInfo.fileName}
               >
+                {hasUnsavedChanges && <span className="pj-unsaved-dot" aria-label="Unsaved changes" />}
                 {docInfo.fileName}
               </span>
+              <button
+                type="button"
+                className="pj-icon-btn"
+                aria-label="Close document"
+                title="Close PDF"
+                onClick={handleCloseDocument}
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
             </>
           )}
         </div>
 
         <div className="pj-topbar-group">
-          <button type="button" className="pj-btn" onClick={() => void handleOpenPicker()} disabled={!engineReady}>
-            <Icon icon={folderOpenIcon} width={15} height={15} aria-hidden="true" />
-            <span>Open PDF</span>
-          </button>
-
           {docInfo && (
             <>
+              <button type="button" className="pj-btn" onClick={() => void handleOpenPicker()} disabled={!engineReady}>
+                <FolderOpen size={14} aria-hidden="true" />
+                <span className="pj-hide-mobile">Open PDF</span>
+              </button>
+              {/* Edit / Add Text Mode Toggle */}
+              <div className="pj-tool-group" role="group" aria-label="Editing mode">
+                <button
+                  type="button"
+                  className="pj-tool-btn"
+                  aria-pressed={toolMode === "edit"}
+                  onClick={() => setToolMode("edit")}
+                  title="Select & edit text (V)"
+                >
+                  <MousePointer2 size={13} aria-hidden="true" />
+                  <span className="pj-hide-mobile">Edit</span>
+                </button>
+                <button
+                  type="button"
+                  className="pj-tool-btn"
+                  aria-pressed={toolMode === "add-text"}
+                  onClick={() => {
+                    setSelectedObj(null);
+                    setSelectedNonText(null);
+                    setToolMode("add-text");
+                    notify("Click anywhere on the page to place new text");
+                  }}
+                  title="Add new text (T)"
+                >
+                  <Type size={13} aria-hidden="true" />
+                  <span className="pj-hide-mobile">Add Text</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 className="pj-icon-btn"
@@ -788,7 +2022,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleUndo}
                 title="Undo (⌘Z)"
               >
-                <Icon icon={arrowUUpLeftIcon} width={16} height={16} aria-hidden="true" />
+                <Undo2 size={16} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -798,27 +2032,24 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                 onClick={handleRedo}
                 title="Redo (⌘⇧Z)"
               >
-                <Icon icon={arrowUUpRightIcon} width={16} height={16} aria-hidden="true" />
+                <Redo2 size={16} aria-hidden="true" />
               </button>
 
               <button
                 type="button"
-                className="pj-icon-btn pj-hide-mobile"
-                aria-label="Zoom out"
-                onClick={() => changeZoom(scale - 0.25)}
+                className="pj-icon-btn"
+                aria-label="Find text in document"
+                aria-pressed={searchOpen}
+                onClick={() => {
+                  setSearchOpen((v) => {
+                    const next = !v;
+                    if (next) window.setTimeout(() => searchInputRef.current?.focus(), 0);
+                    return next;
+                  });
+                }}
+                title="Find text (⌘F)"
               >
-                <Icon icon={magnifyingGlassMinusIcon} width={16} height={16} aria-hidden="true" />
-              </button>
-              <span className="pj-mono pj-hide-mobile" style={{ fontSize: "0.76rem", minWidth: 42, textAlign: "center" }}>
-                {Math.round(scale * 100)}%
-              </span>
-              <button
-                type="button"
-                className="pj-icon-btn pj-hide-mobile"
-                aria-label="Zoom in"
-                onClick={() => changeZoom(scale + 0.25)}
-              >
-                <Icon icon={magnifyingGlassPlusIcon} width={16} height={16} aria-hidden="true" />
+                <Search size={15} aria-hidden="true" />
               </button>
 
               <button
@@ -832,23 +2063,23 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   setShowDiff((v) => !v);
                 }}
               >
-                <Icon icon={slidersHorizontalIcon} width={15} height={15} aria-hidden="true" />
+                <SlidersHorizontal size={14} aria-hidden="true" />
                 <span className="pj-hide-mobile">Before / After</span>
               </button>
 
               <button type="button" className="pj-btn pj-btn-primary" onClick={handleSaveClick}>
-                <Icon icon={downloadSimpleIcon} width={15} height={15} aria-hidden="true" />
+                <Download size={14} aria-hidden="true" />
                 <span>Save PDF</span>
               </button>
 
               <button
                 type="button"
                 className="pj-icon-btn"
-                aria-label="Toggle fonts and objects panel"
+                aria-label="Toggle document inspector"
                 aria-pressed={showInspector}
                 onClick={() => setShowInspector((v) => !v)}
               >
-                <Icon icon={textAaIcon} width={16} height={16} aria-hidden="true" />
+                <PanelRight size={16} aria-hidden="true" />
               </button>
             </>
           )}
@@ -856,11 +2087,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           <button
             type="button"
             className="pj-icon-btn"
-            aria-label="Open quick actions"
+            aria-label="Open command palette"
             onClick={() => setCmdOpen(true)}
-            title="Quick actions (⌘K)"
+            title="Command Palette (⌘K)"
           >
-            <Icon icon={commandIcon} width={16} height={16} aria-hidden="true" />
+            <Command size={15} aria-hidden="true" />
           </button>
 
           <button
@@ -869,18 +2100,74 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             aria-label={resolvedTheme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
             onClick={() => setThemePref((cur) => toggleNextTheme(cur))}
           >
-            <Icon icon={resolvedTheme === "dark" ? sunIcon : moonIcon} width={16} height={16} aria-hidden="true" />
+            {resolvedTheme === "dark" ? <Sun size={16} aria-hidden="true" /> : <Moon size={16} aria-hidden="true" />}
           </button>
         </div>
       </header>
+
+      {/* Local In-Document Search Bar */}
+      {docInfo && searchOpen && (
+        <div className="pj-search-bar" role="search" aria-label="Search text inside PDF">
+          <Search size={14} style={{ color: "var(--text-muted)" }} aria-hidden="true" />
+          <input
+            ref={searchInputRef}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                jumpToSearchMatch(e.shiftKey ? -1 : 1);
+              } else if (e.key === "Escape") {
+                setSearchOpen(false);
+              }
+            }}
+            placeholder="Search text across all pages..."
+            className="pj-inline-input"
+            style={{ minHeight: 30, maxWidth: 280, padding: "4px 8px", fontSize: "0.82rem" }}
+          />
+          <span className="pj-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)", minWidth: 52 }}>
+            {searchMatches.length > 0 ? `${searchActiveIdx + 1} / ${searchMatches.length}` : searchQuery.trim() ? "0 hits" : ""}
+          </span>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 28, height: 28 }}
+            aria-label="Previous match"
+            disabled={searchMatches.length === 0}
+            onClick={() => jumpToSearchMatch(-1)}
+          >
+            <ChevronLeft size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 28, height: 28 }}
+            aria-label="Next match"
+            disabled={searchMatches.length === 0}
+            onClick={() => jumpToSearchMatch(1)}
+          >
+            <ChevronRight size={14} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="pj-icon-btn"
+            style={{ width: 28, height: 28 }}
+            aria-label="Close search"
+            onClick={() => setSearchOpen(false)}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {/* Honest Edge-Case Banners */}
       {docInfo?.hasDigitalSignature && (
         <div className="pj-banner pj-banner-danger" role="status" data-testid="signed-pdf-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <Icon icon={shieldWarningIcon} width={17} height={17} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
-            <strong>Signed PDF:</strong> Editing changes the file, so we&apos;ll save a separate copy (
-            <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>) and keep your original intact.
+            <ShieldAlert size={16} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
+            <strong>Digitally Signed PDF:</strong> Editing invalidates cryptographic signatures. Saving defaults to a separate copy (
+            <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>).
           </span>
         </div>
       )}
@@ -888,12 +2175,16 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {pageInfo?.isScanned && (
         <div className="pj-banner pj-banner-warn" role="status" data-testid="scanned-page-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <Icon icon={warningIcon} width={17} height={17} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            <strong>Scanned page:</strong> Page {pageIndex + 1} is an image without selectable text. You can place clean text on top.
+            <AlertTriangle size={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            <strong>Scanned image-only page:</strong> No selectable text objects exist on page {pageIndex + 1}. Local OCR is planned for Phase 11+; you can place clean overlay text now.
           </span>
-          <button type="button" className="pj-btn" onClick={() => void handleAddScannedOverlay()}>
-            <Icon icon={plusIcon} width={14} height={14} aria-hidden="true" />
-            Add text
+          <button
+            type="button"
+            className="pj-btn"
+            onClick={() => void handleAddTextAtPoint(72, pageInfo.heightPt - 96, "New text overlay")}
+          >
+            <Plus size={14} aria-hidden="true" />
+            Add Overlay Text
           </button>
         </div>
       )}
@@ -901,8 +2192,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       {pageInfo?.hasCMapErrors && !pageInfo.isScanned && (
         <div className="pj-banner pj-banner-warn" role="status">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-            <Icon icon={warningIcon} width={16} height={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            Some characters on this page use custom font encoding. Untouched lines stay protected when you edit.
+            <AlertTriangle size={15} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
+            Notice: {pageInfo.cmapErrorCount} glyph(s) on this page use custom ToUnicode/ligature mappings. Untouched lines stay protected when editing.
           </span>
         </div>
       )}
@@ -918,7 +2209,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
       {/* Main Studio Body */}
       <div className="pj-workspace-body">
-        {/* Left Collapsible Page Organizer Rail */}
+        {/* Left Collapsible Page Organizer Rail with Real Thumbnails */}
         {docInfo && showRail && (
           <aside className="pj-rail" aria-label="Page organizer">
             <div
@@ -941,7 +2232,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   aria-label="Merge another PDF"
                   onClick={() => mergeInputRef.current?.click()}
                 >
-                  <Icon icon={filePlusIcon} width={16} height={16} aria-hidden="true" />
+                  <FilePlus2 size={15} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
@@ -950,72 +2241,26 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   aria-label="Rotate current page 90°"
                   onClick={handleRotatePage}
                 >
-                  <Icon icon={arrowClockwiseIcon} width={16} height={16} aria-hidden="true" />
+                  <RotateCw size={15} aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            <div style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+            <div style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 10 }}>
               {Array.from({ length: docInfo.pageCount }, (_, idx) => (
-                <div
+                <PageThumbnailItem
                   key={idx}
-                  style={{
-                    border: idx === pageIndex ? "1.5px solid var(--accent)" : "1px solid var(--border-hairline)",
-                    borderRadius: "var(--radius-sm)",
-                    padding: "8px 10px",
-                    background: idx === pageIndex ? "var(--bg-elevated)" : "var(--bg-canvas)",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 6,
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="pj-btn pj-btn-ghost"
-                    style={{ padding: "0 4px", minHeight: 28 }}
-                    onClick={() => {
-                      setPageIndex(idx);
-                      setSelectedObj(null);
-                      refreshPageView(idx, scale, true);
-                    }}
-                  >
-                    <Icon icon={fileTextIcon} width={15} height={15} aria-hidden="true" />
-                    <span className="pj-mono">Page {idx + 1}</span>
-                  </button>
-                  <div style={{ display: "flex", gap: 2 }}>
-                    <button
-                      type="button"
-                      className="pj-icon-btn"
-                      style={{ width: 26, height: 26 }}
-                      disabled={idx === 0}
-                      aria-label={`Move page ${idx + 1} up`}
-                      onClick={() => void handleReorderPage(idx, -1)}
-                    >
-                      <Icon icon={arrowUpIcon} width={14} height={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="pj-icon-btn"
-                      style={{ width: 26, height: 26 }}
-                      disabled={idx === docInfo.pageCount - 1}
-                      aria-label={`Move page ${idx + 1} down`}
-                      onClick={() => void handleReorderPage(idx, 1)}
-                    >
-                      <Icon icon={arrowDownIcon} width={14} height={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="pj-icon-btn"
-                      style={{ width: 26, height: 26 }}
-                      disabled={docInfo.pageCount <= 1}
-                      aria-label={`Delete page ${idx + 1}`}
-                      onClick={() => handleDeletePage(idx)}
-                    >
-                      <Icon icon={trashIcon} width={14} height={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                </div>
+                  idx={idx}
+                  pageCount={docInfo.pageCount}
+                  active={idx === pageIndex}
+                  docVersion={docVersion}
+                  thumbUrl={thumbnails[idx]}
+                  onRequestThumb={requestThumbnail}
+                  onGoToPage={goToPage}
+                  onReorder={(i, d) => void handleReorderPage(i, d)}
+                  onExtract={(i) => void handleExtractPage(i)}
+                  onDelete={handleDeletePage}
+                />
               ))}
             </div>
           </aside>
@@ -1023,7 +2268,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
         {/* Center Document Viewport */}
         <main
+          ref={viewportRef}
           className="pj-canvas-viewport"
+          onWheel={handleViewportWheel}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
@@ -1061,85 +2308,96 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
           {!docInfo ? (
             <div className="pj-empty-stage">
               <div className="pj-dropzone" data-dragging={isDragging ? "true" : "false"}>
-                <img
-                  src="/brand/mascot-welcome.png"
-                  width={68}
-                  height={68}
-                  alt=""
-                  aria-hidden="true"
-                  onError={(e) => {
-                    e.currentTarget.style.display = "none";
-                  }}
-                  style={{ objectFit: "contain", marginBottom: 2 }}
-                />
-                <span className="pj-badge pj-badge-exact">
-                  <Icon icon={lockSimpleIcon} width={13} height={13} aria-hidden="true" />
-                  100% private · {platformLabel} · Files stay on your device
-                </span>
-                <h1
-                  style={{
-                    margin: "4px 0 0",
-                    fontFamily: "var(--font-display)",
-                    fontSize: "clamp(1.45rem, 3vw, 2rem)",
-                    letterSpacing: "-0.03em",
-                    lineHeight: 1.12,
-                  }}
-                >
-                  Drop a PDF to edit text in place
-                </h1>
-                <p style={{ margin: 0, color: "var(--text-secondary)", fontSize: "0.94rem", maxWidth: "46ch" }}>
-                  Click any line directly on the page and type. Your font, spacing, and Urdu/Arabic layout stay intact before you save.
-                </p>
-                <div style={{ display: "flex", gap: 10, marginTop: 6, flexWrap: "wrap", justifyContent: "center" }}>
-                  <button
-                    type="button"
-                    className="pj-btn pj-btn-primary"
-                    disabled={!engineReady}
-                    onClick={() => void handleOpenPicker()}
-                    style={{ minHeight: 42, padding: "0 18px", fontSize: "0.9rem" }}
-                  >
-                    <Icon icon={folderOpenIcon} width={16} height={16} aria-hidden="true" />
-                    Choose PDF
-                  </button>
-                  {savedDrafts.length > 0 && (
+                <div className="pj-dropzone-body">
+                  <div className="pj-dropzone-icon" aria-hidden="true">
+                    <FileText size={20} strokeWidth={1.5} />
+                  </div>
+                  <h1 className="pj-dropzone-title">Drop a PDF here</h1>
+                  <p className="pj-dropzone-desc">
+                    Edit text in place without changing fonts or layout. Files stay on your device.
+                  </p>
+                  <div className="pj-dropzone-actions">
                     <button
                       type="button"
-                      className="pj-btn"
+                      className="pj-btn pj-btn-primary"
                       disabled={!engineReady}
-                      style={{ minHeight: 42 }}
-                      onClick={async () => {
-                        const draft = await storage.loadDraft("latest");
-                        if (draft) {
-                          await openPdfBytes(
-                            draft.bytes,
-                            String(draft.meta.fileName || "recovered-draft.pdf"),
-                          );
-                        }
-                      }}
+                      onClick={() => void handleOpenPicker()}
+                      style={{ minHeight: 38, padding: "0 16px", fontSize: "0.86rem" }}
                     >
-                      Resume {String(savedDrafts[0]?.meta.fileName || "last draft")}
+                      <FolderOpen size={15} aria-hidden="true" />
+                      Open PDF
                     </button>
-                  )}
+                    <span className="pj-dropzone-hint">
+                      or press <kbd className="pj-kbd pj-mono">O</kbd>
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {samples.length > 0 && (
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                    <span style={{ fontSize: "0.84rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-                      Or open a sample PDF right now
-                    </span>
+              {savedDrafts.length > 0 && (
+                <section className="pj-list-section" aria-label="Recent local drafts">
+                  <div className="pj-list-header">Recent drafts</div>
+                  <div className="pj-sample-list">
+                    {savedDrafts.slice(0, MAX_LOCAL_DRAFTS).map((d) => {
+                      const dName = String(d.meta.fileName || "recovered-draft.pdf");
+                      const dPages = Number(d.meta.pageCount || 1);
+                      return (
+                        <div key={d.docId} className="pj-sample-row">
+                          <button
+                            type="button"
+                            className="pj-row-main-btn"
+                            disabled={!engineReady}
+                            onClick={async () => {
+                              const draft = await storage.loadDraft(d.docId);
+                              if (draft) {
+                                await openPdfBytes(draft.bytes, dName);
+                              }
+                            }}
+                          >
+                            <FileText size={15} strokeWidth={1.6} className="pj-row-icon" aria-hidden="true" />
+                            <span className="pj-row-text">
+                              <span className="pj-row-title">{dName}</span>
+                              <span className="pj-row-sub">
+                                {dPages} page{dPages === 1 ? "" : "s"} stored locally
+                              </span>
+                            </span>
+                          </button>
+                          <div className="pj-row-trailing">
+                            <span className="pj-sample-tag">Draft</span>
+                            <button
+                              type="button"
+                              className="pj-icon-btn pj-danger-icon-btn"
+                              style={{ width: 26, height: 26 }}
+                              aria-label={`Delete local draft ${dName}`}
+                              onClick={async () => {
+                                await storage.deleteDraft(d.docId).catch(() => {});
+                                const refreshed = await storage.listDrafts().catch(() => []);
+                                setSavedDrafts(refreshed);
+                              }}
+                            >
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                  <div className="pj-sample-grid">
+                </section>
+              )}
+
+              {samples.length > 0 && (
+                <section className="pj-list-section" aria-label="Sample documents">
+                  <div className="pj-list-header">Try a sample</div>
+                  <div className="pj-sample-list">
                     {samples.map((s) => (
                       <button
                         key={s.id}
                         type="button"
-                        className="pj-sample-card"
+                        className="pj-sample-row pj-sample-row-btn"
                         disabled={!engineReady}
                         data-testid={`sample-${s.id}`}
                         onClick={async () => {
-                          setBusyLabel(`Loading sample ${s.title}...`);
+                          setBusyLabel(`Loading ${s.title}...`);
                           try {
                             const bytes = await s.loadBytes();
                             await openPdfBytes(bytes, s.fileName);
@@ -1149,17 +2407,19 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                           }
                         }}
                       >
-                        <span className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--accent)" }}>
-                          {s.badge}
+                        <FileText size={15} strokeWidth={1.6} className="pj-row-icon" aria-hidden="true" />
+                        <span className="pj-row-text">
+                          <span className="pj-row-title">{s.title}</span>
+                          <span className="pj-row-sub">{s.subtitle}</span>
                         </span>
-                        <strong style={{ fontSize: "0.88rem", fontFamily: "var(--font-display)" }}>
-                          {s.title}
-                        </strong>
-                        <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>{s.subtitle}</span>
+                        <span className="pj-row-trailing">
+                          <span className="pj-sample-tag">{s.badge}</span>
+                          <ChevronRight size={14} className="pj-row-chevron" aria-hidden="true" />
+                        </span>
                       </button>
                     ))}
                   </div>
-                </div>
+                </section>
               )}
             </div>
           ) : showDiff ? (
@@ -1171,58 +2431,149 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             />
           ) : (
             <>
-              {/* Active Font Honesty Strip above the sheet */}
+              {/* Quiet Centered Font Status Pill above the sheet */}
               {lastFontReport && (
-                <div style={{ width: "100%", maxWidth: displayWidth, marginBottom: 12 }}>
+                <div className="pj-floating-font-strip">
                   <FontBadge
                     fontName={lastFontReport.originalFontName}
-                    fontSizePt={selectedObj?.fontSize ?? 12}
+                    fontSizePt={selectedObj?.fontSize ?? lastEditedFontSize}
                     isEmbedded={lastFontReport.tier === 1}
                     isSubset={lastFontReport.wasSubsetMiss}
                     lastReport={lastFontReport}
                     onUploadFontClick={() => fontInputRef.current?.click()}
+                    onDismiss={() => setLastFontReport(null)}
                   />
                 </div>
               )}
 
-              {/* Rendered HiDPI PDF Page Canvas + Click-to-Edit Text Hotspots */}
+              {/* GPU-Accelerated Rendered PDF Page Stage */}
               {bitmap && pageInfo && (
                 <div
                   className="pj-sheet-stage"
-                  style={{ width: displayWidth, height: displayHeight }}
+                  style={{
+                    width: displayWidth,
+                    height: displayHeight,
+                    cursor: toolMode === "add-text" ? "crosshair" : "default",
+                  }}
                   data-testid="pdf-sheet-stage"
+                  onClick={(e) => {
+                    if (toolMode === "add-text") {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const ox = e.clientX - rect.left;
+                      const oy = e.clientY - rect.top;
+                      const xPt = ox / scale;
+                      const yPt = pageInfo.heightPt - oy / scale;
+                      void handleAddTextAtPoint(xPt, yPt, "New text");
+                      return;
+                    }
+                    if (selectedObj || selectedNonText) {
+                      setSelectedObj(null);
+                      setSelectedNonText(null);
+                      setDragOffset(null);
+                    }
+                  }}
                 >
-                  <canvas
-                    ref={canvasRef}
-                    style={{ display: "block", width: displayWidth, height: displayHeight }}
+                  <PdfGpuCanvas
+                    bitmap={bitmap}
+                    displayWidth={displayWidth}
+                    displayHeight={displayHeight}
+                    onBackendDetected={setRenderBackend}
                   />
 
                   {/* Interactive In-Place Text Object Overlays */}
-                  {pageInfo.textObjects.map((obj) => {
-                    const left = obj.bounds.left * scale;
-                    const top = (pageInfo.heightPt - obj.bounds.top) * scale;
-                    const width = Math.max(24, (obj.bounds.right - obj.bounds.left) * scale);
-                    const height = Math.max(16, (obj.bounds.top - obj.bounds.bottom) * scale);
-                    const isSelected = selectedObj?.id === obj.id;
-                    return (
-                      <button
-                        key={obj.id}
-                        type="button"
-                        className="pj-text-hotspot"
-                        data-selected={isSelected ? "true" : "false"}
-                        data-testid={`text-obj-${obj.objectIndex}`}
-                        aria-label={`Edit text: ${obj.text}`}
-                        title={`${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`}
-                        style={{ left: left - 2, top: top - 2, width: width + 4, height: height + 4 }}
-                        onClick={() => setSelectedObj(obj)}
-                      />
-                    );
-                  })}
+                  {toolMode === "edit" &&
+                    pageInfo.textObjects.map((obj) => {
+                      const left = obj.bounds.left * scale;
+                      const top = (pageInfo.heightPt - obj.bounds.top) * scale;
+                      const width = Math.max(24, (obj.bounds.right - obj.bounds.left) * scale);
+                      const height = Math.max(16, (obj.bounds.top - obj.bounds.bottom) * scale);
+                      const isSelected = selectedObj?.id === obj.id;
+                      const isSearchHit =
+                        searchOpen &&
+                        searchMatches.some((m) => m.pageIndex === pageIndex && m.objectId === obj.id);
+                      const isActiveSearch =
+                        searchOpen &&
+                        activeSearchMatch?.pageIndex === pageIndex &&
+                        activeSearchMatch?.objectId === obj.id;
+                      return (
+                        <button
+                          key={obj.id}
+                          type="button"
+                          className="pj-text-hotspot"
+                          data-selected={isSelected ? "true" : "false"}
+                          data-search-match={isSearchHit ? "true" : "false"}
+                          data-search-active={isActiveSearch ? "true" : "false"}
+                          data-testid={`text-obj-${obj.objectIndex}`}
+                          aria-label={`Edit text: ${obj.text}`}
+                          title={`${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`}
+                          style={{
+                            left: left - 2,
+                            top: top - 2,
+                            width: width + 4,
+                            height: height + 4,
+                            transform: isSelected && dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : undefined,
+                          }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedNonText(null);
+                            setDragOffset(null);
+                            setSelectedObj(obj);
+                          }}
+                        />
+                      );
+                    })}
 
-                  {/* Contextual In-Place Editor Popover (memoized isolated state -> zero typing lag!) */}
+                  {/* Selected Non-Text Object Highlight + Direct Drag */}
+                  {toolMode === "edit" && selectedNonText && (
+                    <div
+                      className="pj-nontext-overlay"
+                      style={{
+                        left: selectedNonText.bounds.left * scale,
+                        top: (pageInfo.heightPt - selectedNonText.bounds.top) * scale,
+                        width: Math.max(16, (selectedNonText.bounds.right - selectedNonText.bounds.left) * scale),
+                        height: Math.max(16, (selectedNonText.bounds.top - selectedNonText.bounds.bottom) * scale),
+                        transform: dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : undefined,
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        e.currentTarget.setPointerCapture(e.pointerId);
+                        nonTextDragStartRef.current = { x: e.clientX, y: e.clientY };
+                      }}
+                      onPointerMove={(e) => {
+                        if (!nonTextDragStartRef.current) return;
+                        setDragOffset({
+                          x: e.clientX - nonTextDragStartRef.current.x,
+                          y: e.clientY - nonTextDragStartRef.current.y,
+                        });
+                      }}
+                      onPointerUp={(e) => {
+                        if (!nonTextDragStartRef.current || !engineRef.current || !docInfo) return;
+                        const dx = e.clientX - nonTextDragStartRef.current.x;
+                        const dy = e.clientY - nonTextDragStartRef.current.y;
+                        nonTextDragStartRef.current = null;
+                        setDragOffset(null);
+                        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                          e.currentTarget.releasePointerCapture(e.pointerId);
+                        }
+                        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                          engineRef.current.moveObject(pageIndex, selectedNonText.objectIndex, dx / scale, -dy / scale);
+                          const updated = refreshPageView(pageIndex, scale);
+                          const nextNT = updated?.nonTextObjects.find((n) => n.objectIndex === selectedNonText.objectIndex) ?? null;
+                          setSelectedNonText(nextNT);
+                          setHasUnsavedChanges(true);
+                          setDocVersion((v) => v + 1);
+                          scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+                        }
+                      }}
+                    />
+                  )}
+
+                  {/* Contextual In-Place Editor Popover */}
                   {selectedObj && (
                     <InlineTextEditor
                       selectedObj={selectedObj}
+                      pageIndex={pageIndex}
                       pageHeightPt={pageInfo.heightPt}
                       displayWidth={displayWidth}
                       displayHeight={displayHeight}
@@ -1231,30 +2582,124 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       selectedUserFont={selectedUserFont}
                       onSelectUserFont={setSelectedUserFont}
                       onUploadFontClick={() => fontInputRef.current?.click()}
-                      onCancel={() => setSelectedObj(null)}
-                      onApply={(nextText) => void handleApplyEdit(nextText)}
+                      onPreviewFont={handlePreviewFont}
+                      onNudge={handleNudgeSelectedText}
+                      onDuplicate={() => void handleDuplicateSelectedText()}
+                      onDelete={handleDeleteSelectedText}
+                      onCancel={() => {
+                        setSelectedObj(null);
+                        setDragOffset(null);
+                      }}
+                      onApply={(nextText, opts) => void handleApplyEdit(nextText, opts)}
+                      onDragDelta={(dx, dy) => setDragOffset({ x: dx, y: dy })}
+                      onDragEnd={(dx, dy) => {
+                        setDragOffset(null);
+                        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+                          handleNudgeSelectedText(dx / scale, -dy / scale);
+                        }
+                      }}
                     />
                   )}
                 </div>
               )}
 
-              {/* Subtle Bottom Page Hint */}
+              {/* Bottom Navigation & Zoom Pill (accessible on desktop & mobile) */}
               {docInfo && pageInfo && (
-                <div
-                  style={{
-                    marginTop: 14,
-                    fontSize: "0.78rem",
-                    color: "var(--text-muted)",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 14,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span className="pj-mono">
-                    Page {pageIndex + 1} of {docInfo.pageCount}
+                <div className="pj-bottom-bar" aria-label="Page navigation and zoom">
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      aria-label="Previous page"
+                      disabled={pageIndex === 0}
+                      onClick={() => goToPage(pageIndex - 1)}
+                    >
+                      <ChevronLeft size={14} aria-hidden="true" />
+                    </button>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const parsed = parseInt(pageJumpDraft, 10);
+                        if (Number.isFinite(parsed)) {
+                          goToPage(parsed - 1);
+                        } else {
+                          setPageJumpDraft(String(pageIndex + 1));
+                        }
+                      }}
+                      style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+                    >
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        aria-label="Jump to page"
+                        className="pj-mono pj-page-jump"
+                        value={pageJumpDraft}
+                        onChange={(e) => setPageJumpDraft(e.target.value.replace(/[^\d]/g, ""))}
+                        onBlur={() => {
+                          const parsed = parseInt(pageJumpDraft, 10);
+                          if (Number.isFinite(parsed) && parsed !== pageIndex + 1) {
+                            goToPage(parsed - 1);
+                          } else {
+                            setPageJumpDraft(String(pageIndex + 1));
+                          }
+                        }}
+                      />
+                      <span className="pj-mono" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                        / {docInfo.pageCount}
+                      </span>
+                    </form>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      aria-label="Next page"
+                      disabled={pageIndex >= docInfo.pageCount - 1}
+                      onClick={() => goToPage(pageIndex + 1)}
+                    >
+                      <ChevronRight size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <span aria-hidden="true" style={{ width: 1, height: 18, background: "var(--border-hairline)" }} />
+
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      aria-label="Zoom out"
+                      onClick={() => changeZoom(scale - 0.25)}
+                    >
+                      <ZoomOut size={14} aria-hidden="true" />
+                    </button>
+                    <span className="pj-mono" style={{ fontSize: "0.75rem", minWidth: 42, textAlign: "center" }}>
+                      {Math.round(scale * 100)}%
+                    </span>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      aria-label="Zoom in"
+                      onClick={() => changeZoom(scale + 0.25)}
+                    >
+                      <ZoomIn size={14} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="pj-icon-btn"
+                      style={{ width: 28, height: 28 }}
+                      aria-label="Fit page width"
+                      title="Fit width (0)"
+                      onClick={handleFitWidth}
+                    >
+                      <Maximize2 size={13} aria-hidden="true" />
+                    </button>
+                  </div>
+
+                  <span className="pj-mono pj-hide-mobile" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                    {pageInfo.textObjectCount} editable runs
                   </span>
-                  <span>Click any text on the page to edit</span>
                 </div>
               )}
             </>
@@ -1264,15 +2709,49 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         {/* Right Collapsible Document & Object Inspector */}
         {docInfo && showInspector && (
           <aside className="pj-inspector" aria-label="Document inspector">
+            {/* On-Device Processing Transparency Card */}
+            <section className="pj-engine-card" aria-label="On-device runtime status">
+              <strong style={{ fontSize: "0.78rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Cpu size={13} style={{ color: "var(--status-exact)" }} aria-hidden="true" />
+                On-Device Engine
+              </strong>
+              <div className="pj-engine-row">
+                <span style={{ color: "var(--text-muted)" }}>PDF Core</span>
+                <span className="pj-mono">PDFium + HarfBuzz WASM</span>
+              </div>
+              <div className="pj-engine-row">
+                <span style={{ color: "var(--text-muted)" }}>Renderer</span>
+                <span className="pj-mono" style={{ color: "var(--status-exact)" }}>
+                  {formatBackendLabel(renderBackend)}
+                </span>
+              </div>
+              <div className="pj-engine-row">
+                <span style={{ color: "var(--text-muted)" }}>Storage</span>
+                <span className="pj-mono">Local IndexedDB</span>
+              </div>
+              <div className="pj-engine-row">
+                <span style={{ color: "var(--text-muted)" }}>Cloud Uploads</span>
+                <span className="pj-mono" style={{ color: "var(--status-exact)" }}>0 B (100% Local)</span>
+              </div>
+              {perfMetrics && (
+                <div className="pj-engine-row">
+                  <span style={{ color: "var(--text-muted)" }}>Speed</span>
+                  <span className="pj-mono" data-testid="engine-perf-metrics">
+                    {perfMetrics.lastRenderMs.toFixed(1)}ms · {perfMetrics.lastInspectMs.toFixed(1)}ms
+                  </span>
+                </div>
+              )}
+            </section>
+
             <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                 <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Icon icon={textAaIcon} width={15} height={15} aria-hidden="true" />
-                  Fonts in this PDF ({docInfo.embeddedFonts.length})
+                  <Type size={14} aria-hidden="true" />
+                  Document Fonts ({docInfo.embeddedFonts.length})
                 </strong>
                 <button type="button" className="pj-btn" style={{ minHeight: 28, fontSize: "0.74rem" }} onClick={() => fontInputRef.current?.click()}>
-                  <Icon icon={uploadSimpleIcon} width={13} height={13} aria-hidden="true" />
-                  Add font
+                  <Upload size={12} aria-hidden="true" />
+                  Add .ttf
                 </button>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1288,8 +2767,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     }}
                   >
                     <div style={{ fontWeight: 600 }}>{f.family}</div>
-                    <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                      {f.isEmbedded ? (f.isSubset ? "Built-in (partial set)" : "Built-in (complete)") : "Not included"}
+                    <div className="pj-mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                      {f.isEmbedded ? (f.isSubset ? "Embedded subset" : "Embedded full") : "Unembedded"} · w{f.weight}
                     </div>
                   </div>
                 ))}
@@ -1299,43 +2778,93 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             {pageInfo && (
               <section style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                 <strong style={{ fontSize: "0.82rem", fontFamily: "var(--font-display)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-                  <Icon icon={stackIcon} width={15} height={15} aria-hidden="true" />
-                  Images &amp; shapes ({pageInfo.nonTextObjects.length})
+                  <Layers size={14} aria-hidden="true" />
+                  Images &amp; Shapes ({pageInfo.nonTextObjects.length})
                 </strong>
-                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 240, overflowY: "auto" }}>
-                  {pageInfo.nonTextObjects.slice(0, 15).map((item) => (
-                    <div
-                      key={item.id}
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        padding: "6px 8px",
-                        borderRadius: "var(--radius-sm)",
-                        border: "1px solid var(--border-hairline)",
-                        background: "var(--bg-canvas)",
-                        fontSize: "0.75rem",
-                      }}
-                    >
-                      <span className="pj-mono">
-                        {item.kind} #{item.objectIndex}
-                      </span>
-                      <button
-                        type="button"
-                        className="pj-icon-btn"
-                        style={{ width: 26, height: 26 }}
-                        aria-label={`Delete ${item.kind} ${item.objectIndex}`}
-                        onClick={() => {
-                          if (!engineRef.current) return;
-                          engineRef.current.deleteObject(pageIndex, item.objectIndex);
-                          refreshPageView(pageIndex, scale);
-                          notify(`Removed ${item.kind} #${item.objectIndex}`, true);
+                <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 280, overflowY: "auto" }}>
+                  {pageInfo.nonTextObjects.map((item) => {
+                    const active = selectedNonText?.id === item.id;
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 4,
+                          padding: "6px 8px",
+                          borderRadius: "var(--radius-sm)",
+                          border: active ? "1.5px solid var(--accent)" : "1px solid var(--border-hairline)",
+                          background: active ? "var(--bg-elevated)" : "var(--bg-canvas)",
+                          fontSize: "0.75rem",
                         }}
                       >
-                        <Icon icon={trashIcon} width={14} height={14} aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
+                          <button
+                            type="button"
+                            className="pj-btn pj-btn-ghost"
+                            style={{ padding: "0 4px", minHeight: 24, fontSize: "0.74rem" }}
+                            onClick={() => {
+                              setSelectedObj(null);
+                              setDragOffset(null);
+                              setSelectedNonText(active ? null : item);
+                            }}
+                          >
+                            <span className="pj-mono">
+                              {item.kind} #{item.objectIndex}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            className="pj-icon-btn"
+                            style={{ width: 24, height: 24 }}
+                            aria-label={`Delete ${item.kind} ${item.objectIndex}`}
+                            onClick={() => {
+                              if (!engineRef.current) return;
+                              engineRef.current.deleteObject(pageIndex, item.objectIndex);
+                              if (active) setSelectedNonText(null);
+                              setHasUnsavedChanges(true);
+                              setDocVersion((v) => v + 1);
+                              refreshPageView(pageIndex, scale);
+                              notify(`Deleted ${item.kind} #${item.objectIndex}`);
+                            }}
+                          >
+                            <Trash2 size={12} aria-hidden="true" />
+                          </button>
+                        </div>
+                        {active && (
+                          <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                            {([
+                              ["left", -4, 0, ArrowLeft],
+                              ["up", 0, 4, ArrowUp],
+                              ["down", 0, -4, ArrowDown],
+                              ["right", 4, 0, ArrowRight],
+                            ] as const).map(([label, dx, dy, Icon]) => (
+                              <button
+                                key={label}
+                                type="button"
+                                className="pj-icon-btn"
+                                style={{ width: 24, height: 24 }}
+                                aria-label={`Nudge ${item.kind} ${label}`}
+                                onClick={() => {
+                                  if (!engineRef.current) return;
+                                  engineRef.current.moveObject(pageIndex, item.objectIndex, dx, dy);
+                                  const updated = refreshPageView(pageIndex, scale);
+                                  setSelectedNonText(updated?.nonTextObjects.find((n) => n.objectIndex === item.objectIndex) ?? null);
+                                  setHasUnsavedChanges(true);
+                                  setDocVersion((v) => v + 1);
+                                }}
+                              >
+                                <Icon size={12} aria-hidden="true" />
+                              </button>
+                            ))}
+                            <span className="pj-mono" style={{ fontSize: "0.68rem", color: "var(--text-muted)", marginLeft: 4 }}>
+                              or drag on page
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -1343,42 +2872,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         )}
       </div>
 
-      {/* Sonner-Style Bottom-Right Status Toast with Undo */}
+      {/* Transient Non-Intrusive Status Toast */}
       {statusToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          style={{
-            position: "fixed",
-            bottom: 16,
-            right: 16,
-            zIndex: 50,
-            background: "var(--bg-surface)",
-            color: "var(--text-primary)",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-md)",
-            padding: "9px 12px 9px 14px",
-            fontSize: "0.82rem",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 10,
-            boxShadow: "0 12px 32px rgba(0,0,0,0.22)",
-          }}
-        >
-          <span>{statusToast.msg}</span>
-          {statusToast.undoable && canUndo && (
-            <button
-              type="button"
-              className="pj-btn"
-              style={{ minHeight: 28, padding: "0 10px", fontSize: "0.76rem", fontWeight: 600 }}
-              onClick={() => {
-                handleUndo();
-                setStatusToast(null);
-              }}
-            >
-              Undo
-            </button>
-          )}
+        <div role="status" aria-live="polite" className="pj-toast">
+          {statusToast}
         </div>
       )}
 
@@ -1386,11 +2883,11 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       <dialog ref={signedDialogRef} aria-labelledby="pj-signed-title">
         <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
           <h1 id="pj-signed-title" style={{ margin: 0, fontSize: "1.1rem", fontFamily: "var(--font-display)", display: "flex", alignItems: "center", gap: 8 }}>
-            <Icon icon={shieldWarningIcon} width={20} height={20} style={{ color: "var(--status-danger)" }} aria-hidden="true" />
-            Save a separate copy?
+            <ShieldAlert size={20} style={{ color: "var(--status-danger)" }} aria-hidden="true" />
+            Save Edited Copy of Signed PDF?
           </h1>
           <p style={{ margin: 0, fontSize: "0.9rem", color: "var(--text-secondary)", lineHeight: 1.55 }}>
-            This PDF has a digital signature. Saving directly over it breaks the signature, so we recommend saving a separate copy and keeping your signed original untouched.
+            This document contains a cryptographic digital signature. Modifying its bytes invalidates the original signature. PDFJutsu recommends saving a separate copy so your signed original remains untouched.
           </p>
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
             <button
@@ -1413,6 +2910,59 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             </button>
           </div>
         </div>
+      </dialog>
+
+      {/* Native <dialog> for Password-Protected PDFs (100% local unlock) */}
+      <dialog ref={passwordDialogRef} aria-labelledby="pj-pw-title">
+        <form
+          style={{ padding: 20, display: "flex", flexDirection: "column", gap: 12 }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!pendingLockedDoc) return;
+            void openPdfBytes(
+              pendingLockedDoc.bytes,
+              pendingLockedDoc.fileName,
+              pendingLockedDoc.filePath,
+              passwordInput,
+            );
+          }}
+        >
+          <h1 id="pj-pw-title" style={{ margin: 0, fontSize: "1.05rem", fontFamily: "var(--font-display)", display: "flex", alignItems: "center", gap: 8 }}>
+            <Lock size={17} aria-hidden="true" />
+            Unlock PDF
+          </h1>
+          <p style={{ margin: 0, fontSize: "0.86rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            {pendingLockedDoc?.fileName || "This file"} is password-protected. The password stays strictly in your browser memory.
+          </p>
+          <input
+            type="password"
+            autoFocus
+            className="pj-inline-input"
+            placeholder="Enter PDF password"
+            value={passwordInput}
+            onChange={(e) => setPasswordInput(e.target.value)}
+          />
+          {passwordError && (
+            <span style={{ fontSize: "0.78rem", color: "var(--status-danger)" }}>{passwordError}</span>
+          )}
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 4 }}>
+            <button
+              type="button"
+              className="pj-btn pj-btn-ghost"
+              onClick={() => {
+                passwordDialogRef.current?.close();
+                setPendingLockedDoc(null);
+                setPasswordInput("");
+                setPasswordError(null);
+              }}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="pj-btn pj-btn-primary" disabled={!passwordInput}>
+              Unlock
+            </button>
+          </div>
+        </form>
       </dialog>
 
       {/* Native <dialog> Command Palette */}

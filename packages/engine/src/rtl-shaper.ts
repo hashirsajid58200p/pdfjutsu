@@ -189,17 +189,87 @@ export function reorderBidiVisual(text: string, baseDirection: "rtl" | "ltr" = "
   return bidi.getReorderedString(text, embedding);
 }
 
+interface CachedHbFont {
+  blob: HbBlob;
+  face: HbFace;
+  font: HbFont;
+  unitsPerEm: number;
+}
+
+const MAX_CACHED_HB_FONTS = 6;
+const HB_FONT_CACHE = new WeakMap<Uint8Array, CachedHbFont>();
+const HB_CACHE_KEYS: Uint8Array[] = [];
+
+function disposeHbResource(obj: unknown): void {
+  if (obj && typeof (obj as { dispose?: () => void }).dispose === "function") {
+    (obj as { dispose: () => void }).dispose();
+  } else if (obj && typeof (obj as { [Symbol.dispose]?: () => void })[Symbol.dispose] === "function") {
+    (obj as { [Symbol.dispose]: () => void })[Symbol.dispose]();
+  }
+}
+
+function getOrCreateHbFont(fontBytes: Uint8Array): CachedHbFont {
+  const existing = HB_FONT_CACHE.get(fontBytes);
+  if (existing) {
+    const idx = HB_CACHE_KEYS.indexOf(fontBytes);
+    if (idx >= 0 && idx < HB_CACHE_KEYS.length - 1) {
+      HB_CACHE_KEYS.splice(idx, 1);
+      HB_CACHE_KEYS.push(fontBytes);
+    }
+    return existing;
+  }
+
+  while (HB_CACHE_KEYS.length >= MAX_CACHED_HB_FONTS) {
+    const oldest = HB_CACHE_KEYS.shift();
+    if (oldest) {
+      const entry = HB_FONT_CACHE.get(oldest);
+      if (entry) {
+        disposeHbResource(entry.font);
+        disposeHbResource(entry.face);
+        disposeHbResource(entry.blob);
+        HB_FONT_CACHE.delete(oldest);
+      }
+    }
+  }
+
+  const blob = new HbBlob(fontBytes);
+  const face = new HbFace(blob, 0);
+  const font = new HbFont(face);
+  const entry: CachedHbFont = {
+    blob,
+    face,
+    font,
+    unitsPerEm: face.upem || 1000,
+  };
+  HB_FONT_CACHE.set(fontBytes, entry);
+  HB_CACHE_KEYS.push(fontBytes);
+  return entry;
+}
+
+export function clearHarfBuzzCache(): void {
+  while (HB_CACHE_KEYS.length > 0) {
+    const key = HB_CACHE_KEYS.pop();
+    if (!key) continue;
+    const entry = HB_FONT_CACHE.get(key);
+    if (entry) {
+      disposeHbResource(entry.font);
+      disposeHbResource(entry.face);
+      disposeHbResource(entry.blob);
+      HB_FONT_CACHE.delete(key);
+    }
+  }
+}
+
 /**
  * Runs genuine HarfBuzz WASM OpenType GSUB/GPOS shaping on the text using the provided
  * TTF/OTF font bytes, returning exact glyph IDs, clusters, and advances.
+ * Caches compiled HbBlob/HbFace/HbFont handles per font buffer for sub-ms repeat shaping.
  */
 export function shapeWithHarfBuzz(
   text: string,
   fontBytes: Uint8Array,
 ): { glyphs: HarfBuzzShapedGlyph[]; totalAdvanceUnits: number; unitsPerEm: number } {
-  const blob = new HbBlob(fontBytes);
-  const face = new HbFace(blob, 0);
-  const font = new HbFont(face);
+  const { font, unitsPerEm } = getOrCreateHbFont(fontBytes);
   const buffer = new HbBuffer();
 
   try {
@@ -208,7 +278,6 @@ export function shapeWithHarfBuzz(
     hbShape(font, buffer);
     const infos = buffer.getGlyphInfos();
     const positions = buffer.getGlyphPositions();
-    const unitsPerEm = face.upem || 1000;
 
     const glyphs: HarfBuzzShapedGlyph[] = [];
     let totalAdvanceUnits = 0;
@@ -227,18 +296,7 @@ export function shapeWithHarfBuzz(
     }
     return { glyphs, totalAdvanceUnits, unitsPerEm };
   } finally {
-    // harfbuzzjs 1.6.4 implements Explicit Resource Management (.dispose / Symbol.dispose)
-    const free = (obj: unknown) => {
-      if (obj && typeof (obj as { dispose?: () => void }).dispose === "function") {
-        (obj as { dispose: () => void }).dispose();
-      } else if (obj && typeof (obj as { [Symbol.dispose]?: () => void })[Symbol.dispose] === "function") {
-        (obj as { [Symbol.dispose]: () => void })[Symbol.dispose]();
-      }
-    };
-    free(buffer);
-    free(font);
-    free(face);
-    free(blob);
+    disposeHbResource(buffer);
   }
 }
 
