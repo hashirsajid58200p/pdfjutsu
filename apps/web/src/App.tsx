@@ -114,7 +114,7 @@ export const App: React.FC = () => {
     } else if (route === "/privacy") {
       document.title = "Privacy Policy — PDFJutsu (Zero Uploads, Zero Telemetry)";
     } else {
-      document.title = "PDFJutsu — Free Offline PDF Editor (Keep Same Font & Layout)";
+      document.title = "PDFJutsu — Free Offline On-Device PDF Text Editor";
     }
   }, [route]);
 

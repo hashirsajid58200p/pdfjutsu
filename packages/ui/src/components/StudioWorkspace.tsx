@@ -991,6 +991,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [perfMetrics, setPerfMetrics] = useState<EnginePerformanceMetrics | null>(null);
   const [busyLabel, setBusyLabel] = useState<string | null>("Initializing local PDFium WASM engine...");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [allowSignedEdit, setAllowSignedEdit] = useState(false);
   const [statusToast, setStatusToast] = useState<string | null>(null);
 
   const [docInfo, setDocInfo] = useState<DocumentInspection | null>(null);
@@ -1235,6 +1236,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       const engine = engineRef.current;
       if (!engine) return;
       setErrorMsg(null);
+      setAllowSignedEdit(false);
       setBusyLabel(`Opening ${fileName}...`);
       setSelectedObj(null);
       setSelectedNonText(null);
@@ -1362,6 +1364,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         const res = await engine.editText(pageIndex, selectedObj.id, nextText, {
           ...opts,
           baselineScale: renderScale,
+          allowSignedEdit,
         });
         setLastFontReport(res.fontReport);
         setLastEditedFontSize(res.fontSize ?? selectedObj.fontSize);
@@ -1377,12 +1380,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
             : `Updated · ${res.fontReport.resolvedFontName}`,
         );
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : "Edit failed.");
+        setErrorMsg(err instanceof Error ? err.message : "Edit refused to protect your PDF.");
+        refreshPageView(pageIndex, scale);
       } finally {
         setBusyLabel(null);
       }
     },
-    [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
+    [allowSignedEdit, docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
   );
 
   const handleDuplicateSelectedText = useCallback(async () => {
@@ -2162,13 +2166,34 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       )}
 
       {/* Honest Edge-Case Banners */}
+      {docInfo?.canModify === false && (
+        <div className="pj-banner pj-banner-danger" role="status" data-testid="readonly-pdf-banner">
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <ShieldAlert size={16} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
+            <strong>Read-Only PDF:</strong> {docInfo.modificationRestrictionReason || "Author permissions restrict content modification (modify=none). Editing is disabled."}
+          </span>
+        </div>
+      )}
+
       {docInfo?.hasDigitalSignature && (
         <div className="pj-banner pj-banner-danger" role="status" data-testid="signed-pdf-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <ShieldAlert size={16} aria-hidden="true" style={{ color: "var(--status-danger)" }} />
-            <strong>Digitally Signed PDF:</strong> Editing invalidates cryptographic signatures. Saving defaults to a separate copy (
+            <strong>Digitally Signed PDF:</strong> Editing invalidates cryptographic signatures and is locked by default. Saving defaults to a copy (
             <code className="pj-mono">{proposeSafeCopyFilename(docInfo.fileName)}</code>).
           </span>
+          {!allowSignedEdit && (
+            <button
+              type="button"
+              className="pj-btn"
+              onClick={() => {
+                setAllowSignedEdit(true);
+                setErrorMsg(null);
+              }}
+            >
+              Unlock copy editing
+            </button>
+          )}
         </div>
       )}
 
@@ -2176,7 +2201,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         <div className="pj-banner pj-banner-warn" role="status" data-testid="scanned-page-banner">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={16} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            <strong>Scanned image-only page:</strong> No selectable text objects exist on page {pageIndex + 1}. Local OCR is planned for Phase 11+; you can place clean overlay text now.
+            <strong>Scanned image-only page:</strong> No selectable text objects exist on page {pageIndex + 1}. You can place overlay text on top.
           </span>
           <button
             type="button"
@@ -2193,7 +2218,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         <div className="pj-banner pj-banner-warn" role="status">
           <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
             <AlertTriangle size={15} aria-hidden="true" style={{ color: "var(--status-fallback)" }} />
-            Notice: {pageInfo.cmapErrorCount} glyph(s) on this page use custom ToUnicode/ligature mappings. Untouched lines stay protected when editing.
+            Notice: {pageInfo.cmapErrorCount} glyph(s) on this page use missing or custom Unicode mappings. Editing is disabled on unreadable lines to protect the file.
           </span>
         </div>
       )}
@@ -2495,28 +2520,46 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                         searchOpen &&
                         activeSearchMatch?.pageIndex === pageIndex &&
                         activeSearchMatch?.objectId === obj.id;
+                      const isDisabled =
+                        obj.editable === false &&
+                        !(allowSignedEdit && obj.disabledCode === "DIGITALLY_SIGNED");
                       return (
                         <button
                           key={obj.id}
                           type="button"
                           className="pj-text-hotspot"
                           data-selected={isSelected ? "true" : "false"}
+                          data-disabled={isDisabled ? "true" : "false"}
                           data-search-match={isSearchHit ? "true" : "false"}
                           data-search-active={isActiveSearch ? "true" : "false"}
                           data-testid={`text-obj-${obj.objectIndex}`}
-                          aria-label={`Edit text: ${obj.text}`}
-                          title={`${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`}
+                          aria-label={isDisabled ? `Editing disabled: ${obj.text}` : `Edit text: ${obj.text}`}
+                          title={
+                            isDisabled
+                              ? obj.disabledReason || "Editing this text object is not supported yet."
+                              : `${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`
+                          }
                           style={{
                             left: left - 2,
                             top: top - 2,
                             width: width + 4,
                             height: height + 4,
+                            cursor: isDisabled ? "not-allowed" : undefined,
                             transform: isSelected && dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : undefined,
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedNonText(null);
                             setDragOffset(null);
+                            if (isDisabled) {
+                              setSelectedObj(null);
+                              setErrorMsg(
+                                obj.disabledReason ||
+                                  "Editing this text object is not yet supported. No changes were made to your file.",
+                              );
+                              return;
+                            }
+                            setErrorMsg(null);
                             setSelectedObj(obj);
                           }}
                         />

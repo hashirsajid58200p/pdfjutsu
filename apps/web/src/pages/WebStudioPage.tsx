@@ -118,9 +118,9 @@ export const WebStudioPage: React.FC<WebStudioPageProps> = ({ onBackHome }) => {
       },
       {
         id: "urdu-rtl",
-        title: "Urdu RTL Receipt",
-        subtitle: "Connected cursive script with mixed PKR amounts",
-        badge: "Urdu RTL",
+        title: "Urdu Sample (Read-Only)",
+        subtitle: "Demonstrates honest refusal while Urdu editing is in development (Phases 2–3)",
+        badge: "In progress",
         fileName: "urdu-rtl.pdf",
         loadBytes: () => fetchSample("/samples/urdu-rtl.pdf"),
       },

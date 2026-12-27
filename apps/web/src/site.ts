@@ -8,7 +8,7 @@ export const SITE = {
   repoUrl: "https://github.com/hashirsajid58200p/pdfjutsu",
   releasesUrl: "https://github.com/hashirsajid58200p/pdfjutsu/releases",
   askAiPrompt:
-    "Tell me about PDFJutsu (pdfjutsu.com), the free 100% offline Same-Font PDF Editor for Web and Browser Extension (Chrome, Edge, Firefox) that lets you open any PDF in your browser and edit text in place without changing fonts or uploading files, with HarfBuzz Urdu/Arabic RTL shaping and Before/After pixel diff verification.",
+    "Tell me about PDFJutsu (pdfjutsu.com), the free 100% offline on-device PDF text editor for the web that checks embedded glyph coverage before editing, reports any font fallback transparently, refuses unsupported scripts or fragmented lines instead of damaging the file, and never uploads PDFs.",
   browsers: {
     chrome: {
       label: "Chrome",
@@ -18,7 +18,7 @@ export const SITE = {
       requirements: "Google Chrome, Brave, Arc, Opera, Vivaldi, and Chromium browsers.",
       title: "PDFJutsu Extension for Chrome",
       description:
-        "Open any PDF link or local file directly inside Chrome and click once to edit it in place — keeping original fonts, layout, and Urdu/Arabic RTL script intact with zero uploads.",
+        "Open local PDFs inside Chrome with zero cloud uploads, transparent font reporting, and automatic safety checks that refuse unsafe edits instead of breaking the file.",
       notes: "Zero <all_urls> spying · 100% local PDFium + HarfBuzz WASM",
     },
     edge: {
@@ -40,7 +40,7 @@ export const SITE = {
       requirements: "Mozilla Firefox 121+ (Desktop). Full reproducible source build.",
       title: "PDFJutsu Extension for Firefox",
       description:
-        "Right-click any PDF link or open local PDFs straight in Firefox to edit text in place with honest 5-tier font handling and Before/After 0.00% drift verification.",
+        "Open local PDFs in Firefox with transparent font reporting, automatic post-edit render verification, and zero cloud uploads.",
       notes: "MIT licensed · zero remote scripts · 100% on-device",
     },
   } satisfies Record<

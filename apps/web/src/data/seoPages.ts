@@ -23,89 +23,89 @@ export interface SeoPageConfig {
 export const SEO_PAGES: Record<string, SeoPageConfig> = {
   "/edit-pdf-without-changing-font": {
     path: "/edit-pdf-without-changing-font",
-    title: "Edit PDF Without Changing Font or Format — Free & 100% Offline | PDFJutsu",
+    title: "Honest PDF Font Handling — Free & 100% Offline | PDFJutsu",
     description:
-      "Edit existing text inside any PDF without changing the original font, kerning, or layout. 100% offline on-device PDF editor with honest 5-tier font handling.",
-    h1: "Edit PDF without changing font or format — free & 100% offline.",
-    lead: "Most PDF editors silently replace embedded fonts with generic Arial the moment you type a new character. PDFJutsu inspects embedded glyphs first and keeps untouched regions pixel-identical.",
+      "Inspect embedded PDF glyph coverage first, see exact fallback font notices whenever subset characters are missing, and roll back unsafe edits automatically.",
+    h1: "Honest PDF font handling — never swap fonts silently.",
+    lead: "Most PDF editors silently replace embedded fonts with generic Arial the moment you type a new character. PDFJutsu inspects embedded glyphs first, tells you whenever a fallback font is required, and refuses edits if glyphs are missing.",
     targetKeyword: "edit pdf without changing font or format",
     sections: [
       {
         heading: "Why your font changes in other editors",
-        body: "PDF files frequently embed only a subset of the characters already used on the page. When you type a letter that wasn't in the original subset, legacy editors silently switch the entire line to Helvetica or Arial, shifting kerning and breaking column widths.",
+        body: "PDF files frequently embed only a subset of the characters already used on the page. When you type a letter that wasn't in the original subset, legacy editors silently switch the entire line to Helvetica or Arial without warning.",
       },
       {
-        heading: "How PDFJutsu preserves original typography",
-        body: "PDFJutsu executes a strict 5-Tier Honest Font Order locally on your device:",
+        heading: "How PDFJutsu handles fonts transparently",
+        body: "PDFJutsu executes an explicit font resolution order locally on your device and verifies shaped glyph coverage via HarfBuzz before writing:",
         bullets: [
-          "Tier 1 — Embedded PDF font: used directly whenever your typed characters exist inside the PDF.",
-          "Tier 2 — Local browser font: exact match from your installed fonts via the Local Font Access API in supported browsers.",
+          "Tier 1 — Embedded PDF font: used directly when embedded glyphs cover every character you typed.",
+          "Tier 2 — Local browser font: matches installed fonts locally via the Local Font Access API when granted.",
           "Tier 3 — Offline cached open font: reuses locally cached open-source families with zero cloud uploads.",
-          "Tier 4 — Metric-compatible free font: same-width Liberation & Noto matches so lines never wrap or collide.",
-          "Tier 5 — User-uploaded .ttf / .otf: drop your brand font locally for instant exact matching.",
+          "Tier 4 — Bundled fallback font: Liberation Sans, Serif, and Mono with a visible fallback badge.",
+          "Tier 5 — User-uploaded .ttf / .otf: drop a local font file directly into the inspector.",
         ],
       },
     ],
     faqs: [
       {
         q: "Does PDFJutsu silently swap fonts if a subset glyph is missing?",
-        a: "Never. Whenever Tier 1 embedded glyphs cannot cover a newly typed character, PDFJutsu displays an exact status badge showing Original Font -> Matched Font and lets you drop a local .ttf/.otf file.",
+        a: "Never. Whenever Tier 1 embedded glyphs cannot cover a newly typed character, PDFJutsu displays an exact status badge showing Original Font -> Matched Font, verifies glyph coverage, and refuses the edit if any glyph would render as an empty box.",
       },
       {
         q: "Are my PDFs uploaded to a server to inspect fonts?",
-        a: "No. Everything runs locally inside your browser tab or MV3 browser extension (PDFium WASM + HarfBuzz WASM) with zero cloud uploads.",
+        a: "No. Everything runs locally inside your browser tab (PDFium WASM + HarfBuzz WASM) with zero cloud uploads.",
       },
     ],
   },
 
   "/edit-pdf-same-font": {
     path: "/edit-pdf-same-font",
-    title: "PDF Editor Same Font — Edit Text In-Place Without Swapping Fonts | PDFJutsu",
+    title: "PDF Font Matching & Transparent Fallback Reporting | PDFJutsu",
     description:
-      "Need a PDF editor that keeps the exact same font? Edit invoices, resumes, and contracts locally with embedded font matching and before/after pixel proof.",
-    h1: "The PDF editor built to keep the exact same font.",
-    lead: "Click any text line in your PDF, type your update, and verify with a real Before/After split slider that fonts, spacing, and surrounding elements never shifted.",
+      "Edit supported Latin PDF text locally with embedded glyph inspection, honest fallback badges when subsets miss glyphs, and automatic post-edit safety verification.",
+    h1: "Embedded font checks with honest fallback reporting.",
+    lead: "Click a supported text line in your PDF, type your update, and see immediately whether the embedded font covered your text or which fallback font was matched — with automatic rollback if layout would break.",
     targetKeyword: "pdf editor same font",
     sections: [
       {
-        heading: "Built for invoices, resumes, flyers, and legal forms",
-        body: "Whether you are updating a single invoice total, fixing a typo on a press-ready Canva flyer, or editing a multi-column Word export, PDFJutsu modifies only the target PDF text object instead of rewriting the whole page.",
+        heading: "Honest about subset limits",
+        body: "PDFJutsu uses the embedded font directly when all characters exist in the PDF subset. When you type a missing character (such as a new digit in a subsetted invoice), it tells you plainly instead of pretending the original font was kept.",
       },
       {
-        heading: "Verify zero layout drift before you share",
-        body: "Every save offers a built-in Before/After visual diff proving 0.00% unintended pixel changes outside the lines you edited.",
+        heading: "Automatic post-edit verification",
+        body: "After applying an edit, PDFJutsu renders the edited area, checks for overlaps or page-margin overflow, and rolls back automatically if the output would damage the file.",
       },
     ],
     faqs: [
       {
-        q: "Can I edit a PDF with the same font for free?",
-        a: "Yes. Core in-place editing, same-font resolution, Urdu/Arabic RTL shaping, page organization, and Before/After diff are 100% free with zero watermarks or signups.",
+        q: "Can I edit a PDF offline for free?",
+        a: "Yes. Supported Latin text editing, honest font-fallback reporting, safety rollback, page organization, and Before/After visual comparison are 100% free with zero watermarks or signups.",
       },
     ],
   },
 
   "/edit-pdf-without-losing-formatting": {
     path: "/edit-pdf-without-losing-formatting",
-    title: "Edit PDF Without Losing Formatting — Pixel-Safe Local Editor | PDFJutsu",
+    title: "Edit PDF Safely Without Corrupting Layout — Local Editor | PDFJutsu",
     description:
-      "Stop PDF editors from destroying columns, tables, colors, and vector graphics on save. PDFJutsu edits text runs in-place and verifies zero unintended pixel drift.",
-    h1: "Edit PDF without losing formatting, tables, or vector graphics.",
-    lead: "Instead of converting your PDF to Word and back (which breaks columns and tables), PDFJutsu edits native PDF content streams directly via PDFium WASM.",
+      "Avoid destructive PDF-to-Word round-trips. PDFJutsu edits supported native PDF text objects via PDFium WASM and automatically rolls back edits that overlap or overflow.",
+    h1: "Edit PDF text safely with automatic rollback protection.",
+    lead: "Instead of converting your PDF to Word and back, PDFJutsu edits supported native PDF text objects via PDFium WASM and refuses or rolls back edits that would collide with surrounding content.",
     targetKeyword: "edit pdf without losing formatting",
     sections: [
       {
-        heading: "No destructive PDF-to-Word round-trips",
-        body: "Multi-column business memos, browser print tables, and vector-heavy design flyers keep their exact coordinates, strokes, colors, and transparency layers untouched.",
+        heading: "Refuse unsafe edits rather than corrupt the file",
+        body: "If a line is split across multiple PDF text objects (such as kerning runs or complex scripts) or if a longer replacement would overflow the page margin without paragraph reflow, PDFJutsu refuses or rolls back the edit cleanly.",
       },
       {
-        heading: "Geometry-aware column & table separation",
-        body: "PDFJutsu groups positioned glyph runs strictly by baseline and horizontal column gap so editing the left column never merges into the right column.",
+        heading: "Column, table & vector protection",
+        body: "Before keeping any edit, PDFJutsu verifies that neighboring columns, table cells, and vector graphics were not overlapped.",
       },
     ],
     faqs: [
       {
-        q: "What happens if my PDF is digitally signed?",
-        a: "PDFJutsu detects cryptographic /Sig ByteRange signatures automatically, warns you before editing, and defaults to saving a separate edited copy so the signed original is never overwritten.",
+        q: "What happens if my PDF is digitally signed or read-only?",
+        a: "PDFJutsu detects cryptographic /Sig signatures and modify=none permissions automatically. Read-only PDFs stay locked; signed PDFs lock editing until you explicitly confirm editing a separate copy.",
       },
     ],
   },
@@ -142,26 +142,26 @@ export const SEO_PAGES: Record<string, SeoPageConfig> = {
 
   "/urdu-arabic-pdf-editor": {
     path: "/urdu-arabic-pdf-editor",
-    title: "Free Offline Urdu & Arabic RTL PDF Editor (HarfBuzz Shaping) | PDFJutsu",
+    title: "Urdu, Arabic & Multilingual PDF Editing Roadmap | PDFJutsu",
     description:
-      "Edit Urdu and Arabic PDFs without broken, separated, or reversed letters. Built-in HarfBuzz WASM OpenType shaping, BiDi numbers, and Noto Naskh/Nastaliq support.",
-    h1: "Urdu & Arabic PDF editor — letters stay connected, never reversed.",
-    lead: "Even expensive desktop PDF editors split Arabic and Urdu letters apart or reverse word order on save. PDFJutsu runs genuine HarfBuzz WASM shaping and Unicode BiDi locally.",
+      "Honest engineering status for Urdu (Naskh & Nastaliq), Arabic, Hindi, and Chinese PDF editing in PDFJutsu — currently disabled in the editor until verified by automated pixel and text tests.",
+    h1: "Urdu, Arabic & complex-script PDF editing (in development).",
+    lead: "Urdu, Arabic, Hindi, and Chinese text editing is currently disabled in PDFJutsu while we build multi-object line replacement, HarfBuzz CID glyph positioning, and proper ToUnicode maps. We refuse unsafe edits rather than damage your file.",
     targetKeyword: "urdu arabic pdf editor",
     sections: [
       {
-        heading: "True OpenType contextual joining & Lam-Alef ligatures",
-        body: "Every Urdu (پ چ ژ ڈ ڑ ں ہ ھ ے ی گ ک) and Arabic character shapes accurately into initial, medial, final, and isolated forms with intact diacritics (harakat).",
+        heading: "Why Urdu & Arabic editing is currently disabled",
+        body: "Real PDFs printed from Chrome or LibreOffice split Urdu and Arabic sentences into dozens of per-glyph objects, and Nastaliq requires HarfBuzz GPOS glyph positioning rather than Presentation Forms. Until those passes are proven against our 50-PDF test corpus, editing those scripts is safely disabled.",
       },
       {
-        heading: "Bidirectional text with English & numbers",
-        body: "Mix Urdu or Arabic sentences with English product names, dates, and currency amounts (e.g., PKR 45,000 or ISO-32000-2) without digits flipping backward.",
+        heading: "Planned rollout order",
+        body: "Each script will be enabled only after rendered pixel parity and re-extracted Unicode text tests pass: Latin (Phase 1–2) → Urdu Naskh/Nastaliq & Arabic (Phases 2–4) → Hindi Devanagari → Chinese CJK.",
       },
     ],
     faqs: [
       {
-        q: "Does Urdu & Arabic editing work completely offline?",
-        a: "Yes. Both HarfBuzz WASM and compact SIL OFL Noto Naskh Arabic & Noto Nastaliq Urdu fallback fonts are bundled directly inside PDFJutsu.",
+        q: "Can I open and view Urdu or Arabic PDFs right now?",
+        a: "Yes — opening, rendering, and inspecting Urdu, Arabic, Hindi, and Chinese PDFs works offline, and clicking unsupported lines explains clearly why editing is disabled so your file is never damaged.",
       },
     ],
   },

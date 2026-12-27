@@ -212,7 +212,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate }) => {
                 <p className="mt-1.5 text-xs text-mist/80">No accounts. No watermarks.</p>
               </div>
               <div className="max-w-lg text-sm leading-6 text-paper/90">
-                Every core feature — 5-tier same-font editing, HarfBuzz Urdu &amp; Arabic RTL shaping, Before/After pixel diff, page organization, and signed-PDF copy protection — runs 100% locally in your browser.
+                Every core feature — embedded glyph checks, transparent fallback font reporting, post-edit render verification with automatic rollback, page organization, and signed-PDF copy protection — runs 100% locally in your browser. Web Studio is the primary target while Urdu, Arabic, Hindi, and Chinese editing are being built and verified.
               </div>
             </section>
 

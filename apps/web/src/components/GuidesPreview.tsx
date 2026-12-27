@@ -15,16 +15,16 @@ const FEATURED_GUIDES = [
   {
     path: "/edit-pdf-without-changing-font",
     tag: "Typography",
-    title: "Edit PDF without changing font or format",
+    title: "Honest PDF font checks & fallback reporting",
     excerpt:
-      "How the 5-Tier Honest Font Order keeps invoices, resumes, and contracts visually identical without silent Arial fallbacks.",
+      "How PDFJutsu inspects embedded glyph subsets, verifies shaped glyphs before applying, and discloses every fallback transparently.",
   },
   {
     path: "/urdu-arabic-pdf-editor",
-    tag: "Urdu & Arabic RTL",
-    title: "Offline Urdu & Arabic RTL PDF editor",
+    tag: "Roadmap · Phases 2–4",
+    title: "Urdu, Arabic & complex-script engineering status",
     excerpt:
-      "Keep cursive Nastaliq and Naskh letters connected with HarfBuzz WASM shaping and intact inline English/digits.",
+      "Why Urdu (Naskh & Nastaliq), Arabic, Hindi, and Chinese editing are disabled today while we build verified line grouping and CID glyph writing.",
   },
 ] as const;
 

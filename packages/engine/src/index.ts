@@ -21,6 +21,15 @@ export {
 } from "./rtl-shaper.js";
 export { groupTextObjectsIntoLines } from "./text-layout.js";
 export { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
+export {
+  checkScriptSupport,
+  detectLegacyOrBrokenCMap,
+  evaluateObjectEditability,
+  hasFragmentedInlineSiblings,
+  verifyShapedGlyphCoverage,
+  verifyPostEditRenderAndLayout,
+} from "./edit-safety.js";
+export { EditRefusedError } from "@pdfjutsu/shared";
 export { PdfJutsuWorkerClient } from "./worker-client.js";
 export type { EngineRpcRequest, EngineRpcResponse } from "./worker.js";
 export { LocalDraftStorageAdapter, proposeSafeCopyFilename } from "./draft-storage.js";

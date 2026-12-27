@@ -14,16 +14,16 @@ const DEMO_CLIPS: Record<
   { label: string; src: string; poster: string; subtitle: string }
 > = {
   invoice: {
-    label: "Invoice · Same Font",
+    label: "Invoice · Subset Check",
     src: "/media/demo-invoice.mp4",
     poster: "/media/demo-invoice-poster.webp",
-    subtitle: "In-place editing of a subset-font invoice + Before/After 0.00% drift check",
+    subtitle: "In-place editing of a subset-font invoice with transparent fallback badge and visual diff",
   },
   rtl: {
-    label: "Urdu & Arabic RTL",
+    label: "Urdu Prototype (In Progress)",
     src: "/media/demo-rtl.mp4",
     poster: "/media/demo-rtl-poster.webp",
-    subtitle: "HarfBuzz right-to-left Urdu shaping with mixed digits intact",
+    subtitle: "Early prototype preview — Urdu/Arabic editing is disabled in Studio until Phases 2–3 pass pixel tests",
   },
 };
 

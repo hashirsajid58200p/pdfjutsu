@@ -5,8 +5,8 @@
 <h1 align="center">PDFJutsu</h1>
 
 <p align="center">
-  <strong>Free, 100% offline, on-device Same-Font PDF Editor for Web, Browser Extension, and Desktop.</strong><br />
-  Edit existing PDF text in place while keeping original fonts, kerning, layout, and Urdu/Arabic RTL script intact — zero cloud uploads, zero silent font swaps.
+  <strong>Free, 100% offline, on-device PDF text editor (in active development).</strong><br />
+  Edit supported Latin PDF text directly in your browser with zero cloud uploads, honest font-fallback reporting, and automatic rollback if an edit would corrupt the page.
 </p>
 
 <p align="center">
@@ -19,34 +19,29 @@
 
 ---
 
-## Visual Previews (Real Local Captures)
+## Current Support Status (Verified Against 50 Real PDFs)
 
-![PDFJutsu — Same font, zero uploads](./apps/web/public/og-image.png)
+See [docs/BASELINE.md](./docs/BASELINE.md) for the full 50-PDF pixel and text extraction audit.
 
-| In-Place Same-Font Editing | Before / After Proof (`0.00%` Outside Drift) |
-| :---: | :---: |
-| <img src="./docs/store/screenshots/01-overview-1280x800.png" width="440" alt="In-place invoice edit with honest font status" /> | <img src="./docs/store/screenshots/02-before-after-1280x800.png" width="440" alt="Before and After split-slider proof showing 0.00% outside pixel drift" /> |
-| *Click any line directly on the PDF and edit in place* | *Verify untouched regions stayed pixel-identical before saving* |
+| Capability | Status | Notes |
+| :--- | :--- | :--- |
+| **Single-object Latin text editing** | Supported (Phase 1) | Uses embedded font when glyphs exist; reports fallback font transparently when subset glyphs are missing |
+| **Never-break-a-file safety checks** | Supported (Phase 1) | Pre-edit HarfBuzz glyph coverage check + post-edit render, overlap, and margin check with automatic rollback |
+| **Read-only, signed, scanned & legacy CMap detection** | Supported (Phase 1) | Refuses `modify=none` and unreadable CMap lines; locks signed PDFs by default; flags image-only scans |
+| **Multi-object lines & wrapped paragraph reflow** | In progress (Phase 2) | Currently disabled on fragmented lines to prevent old and new text from overlapping |
+| **Urdu (Naskh & Nastaliq) & Arabic** | Disabled (Phases 2–3) | Disabled in the editor until line grouping, HarfBuzz CID glyph positioning, and Unicode search pass tests |
+| **Hindi (Devanagari) & Chinese (CJK)** | Disabled (Phases 3–4) | Refused cleanly instead of printing missing-glyph boxes; script fonts and shaping planned for Phases 3–4 |
 
-| Urdu & Arabic RTL Support | Fonts & Page Organizer |
-| :---: | :---: |
-| <img src="./docs/store/screenshots/03-rtl-1280x800.png" width="440" alt="Connected Urdu and Arabic right-to-left editing" /> | <img src="./docs/store/screenshots/04-inspector-1280x800.png" width="440" alt="Inspect built-in fonts and organize PDF pages offline" /> |
-| *Connected right-to-left letters with intact numbers* | *Upload custom .ttf/.otf fonts, rotate, reorder, or merge* |
+> **Scope note:** Web Studio (`apps/web`) is the active build target. `apps/extension` and `apps/desktop` are frozen until the web editor passes Phase 4.
 
 ---
 
-## Core Differentiators
+## Core Architecture & Safety Guarantees
 
-- **Honest 5-Tier Font Resolution (Zero Silent Substitutions):**
-  1. **Tier 1 — Embedded PDF Font:** Inspects embedded OpenType `cmap` and `.notdef` glyph path fingerprints; edits directly in place when all glyphs exist.
-  2. **Tier 2 — Local OS System Font:** Native Rust `fontdb` scanner in Desktop (`Windows`, `macOS`, `Linux`) or Local Font Access API in supported browsers.
-  3. **Tier 3 — Offline Cached Open Font:** Reuses locally cached open-source fonts from IndexedDB/OPFS.
-  4. **Tier 4 — Metric-Compatible Free Font:** Bundles SIL OFL `Liberation Sans/Serif/Mono` + `Noto Naskh Arabic` / `Noto Nastaliq Urdu` so line widths never shift.
-  5. **Tier 5 — User `.ttf` / `.otf` Upload:** Drop any local brand font directly into the inspector.
-- **First-Class Urdu & Arabic RTL Support:** Local **HarfBuzz `15.0.0` WASM** (`harfbuzzjs`) + Unicode **BiDi UAX #9** (`bidi-js`) keeps cursive Urdu/Arabic letters connected, Lam-Alef ligatures formed, and inline English/digits LTR.
-- **Pixel-Safe In-Place Editing:** Targeted PDFium content updates + built-in **Before / After Diff** verifying `0.00%` unintended pixel drift across multi-column memos, vector flyers, tables, and invoices.
-- **Real-World Edge-Case Honesty:** Automatically flags scanned image-only PDFs (offering clean overlay text) and digitally signed `/Sig` ByteRange PDFs (defaulting to non-overwriting `-edited.pdf` copies).
-- **100% Offline & Free Core:** Zero accounts, zero telemetry, zero cloud uploads — verified by automated Playwright network assertions.
+- **Pre-Edit Glyph Coverage & Honest Font Reporting:** Inspects embedded font glyph coverage first, verifies every shaped glyph exists via HarfBuzz before applying, and clearly reports whenever a local or bundled fallback font (`Liberation Sans/Serif/Mono`) is used instead of the original subset.
+- **Post-Edit Render Verification & Automatic Rollback:** Renders the edited page area after writing and verifies that old text was replaced, no new text collisions or page-margin overflows occurred, and outside regions stayed intact — rolling back byte-for-byte with an explanation on any failure.
+- **Honest Refusals for Unsupported Cases:** Disables editing on fragmented multi-object lines, legacy non-Unicode CMaps, `modify=none` restricted PDFs, and scripts not yet proven by tests (Urdu, Arabic, Hindi, Chinese). Digitally signed `/Sig` PDFs are locked by default and save to a separate `-edited.pdf` copy.
+- **100% On-Device & Free Core:** Zero accounts, zero telemetry, zero cloud uploads — all PDF processing runs locally via PDFium and HarfBuzz WebAssembly.
 
 ---
 

@@ -67,7 +67,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <h1 className="mx-auto max-w-5xl text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl lg:text-[4.75rem]">
               <BlurText
                 as="span"
-                text="Edit any PDF in place."
+                text="Edit PDF text locally."
                 delay={65}
                 animateBy="words"
                 trigger="load"
@@ -75,7 +75,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               />
               <BlurText
                 as="span"
-                text="Keep the exact same font."
+                text="Never break your file."
                 delay={85}
                 animateBy="words"
                 trigger="load"
@@ -84,7 +84,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-paper/85 sm:text-xl">
-              Click any line in your PDF and type. Keep original fonts, layout, and Urdu/Arabic script — 100% offline in your browser.
+              Edit supported Latin text offline in your browser. Checks font glyphs before applying, reports any fallback honestly, and rolls back if an edit would overlap or overflow.
             </p>
 
             <div className="mt-9 flex w-full flex-col items-center justify-center gap-3.5 sm:w-auto sm:flex-row sm:gap-5">

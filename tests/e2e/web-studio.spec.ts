@@ -142,12 +142,17 @@ test.describe("Phase 4 & 5 — Web App, SEO Pre-Render, Offline Studio & Zero-Up
       }
     }
 
-    // Also verify Urdu RTL sample opens cleanly in /app dark mode at 1280px
+    // Also verify Urdu RTL sample opens cleanly in /app dark mode at 1280px AND honestly refuses editing in Phase 1
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto("/app", { waitUntil: "networkidle" });
     await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
     await page.getByTestId("sample-urdu-rtl").click();
     await expect(page.getByTestId("pdf-sheet-stage")).toBeVisible({ timeout: 15_000 });
-    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-1280-dark-urdu.png") });
+    const disabledHotspot = page.locator('button.pj-text-hotspot[data-disabled="true"]').first();
+    await expect(disabledHotspot).toBeVisible();
+    await disabledHotspot.click();
+    await expect(page.getByRole("alert")).toContainText(/Urdu|disabled|not.*supported/i);
+    await expect(page.getByTestId("inline-text-input")).toHaveCount(0);
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-1280-dark-urdu-refused.png") });
   });
 });

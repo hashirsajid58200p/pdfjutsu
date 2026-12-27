@@ -35,15 +35,15 @@ const STEPS: readonly StepDef[] = [
   },
   {
     id: "edit",
-    label: "2. Edit same font",
-    title: "Click a line and type.",
-    text: "Uses embedded glyphs first, or shows the exact match transparently.",
+    label: "2. Check & edit",
+    title: "Click a supported line and type.",
+    text: "Checks font glyphs before writing and discloses any fallback transparently.",
   },
   {
     id: "verify",
     label: "3. Verify & save",
-    title: "Confirm 0.00% outside drift.",
-    text: "Check the Before / After diff and export clean with zero watermarks.",
+    title: "Automatic safety check before save.",
+    text: "Renders the edit, rolls back on overlap or overflow, and exports with zero watermarks.",
   },
 ];
 
@@ -268,7 +268,7 @@ function VerifyAndSaveScene() {
       <div className="relative flex-1 overflow-hidden rounded-xl border border-white/12 bg-white">
         <img
           src="/media/studio-diff.webp"
-          alt="PDFJutsu Before and After split diff verifying 0.00% outside pixel drift"
+          alt="PDFJutsu Before and After visual diff verifying rendered page changes locally"
           width={1280}
           height={800}
           loading="lazy"
@@ -289,7 +289,7 @@ function VerifyAndSaveScene() {
 
         <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0D]/90 px-3 py-1 font-mono text-[11px] font-semibold text-jade ring-1 ring-jade/35 backdrop-blur-md">
           <Icon icon={checkIcon} className="size-3.5" aria-hidden="true" />
-          0.00% outside drift
+          Verified + auto-rollback
         </span>
       </div>
 

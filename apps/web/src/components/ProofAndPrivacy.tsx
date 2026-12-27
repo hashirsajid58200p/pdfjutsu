@@ -31,21 +31,21 @@ const SCENES: Record<
 > = {
   invoice: {
     label: "Invoice · Subset Font",
-    leftTag: "Other PDF Editors",
-    rightTag: "PDFJutsu (0.00% drift)",
-    summary: "Editing $2,400.00 → $2,850.00 without silently switching fonts or shifting column alignment.",
+    leftTag: "Silent Font Swaps",
+    rightTag: "PDFJutsu (Honest Fallback)",
+    summary: "Editing $2,400.00 → $2,850.00 checks embedded glyphs first and reports any fallback font transparently.",
   },
   memo: {
     label: "2-Column Memo",
     leftTag: "PDF-to-Word Roundtrip",
-    rightTag: "PDFJutsu (In-Place)",
-    summary: "Left-column edits never collapse right-hand columns, borders, or header bars.",
+    rightTag: "PDFJutsu (Overlap Guard)",
+    summary: "Verifies edited lines against neighboring columns and rolls back automatically if text would collide.",
   },
   rtl: {
-    label: "Urdu & Arabic RTL",
-    leftTag: "Typical Editors (Broken RTL)",
-    rightTag: "PDFJutsu (HarfBuzz WASM)",
-    summary: "Cursive Urdu & Arabic letters stay joined right-to-left while mixed numbers remain natural.",
+    label: "Multilingual (Roadmap)",
+    leftTag: "Silent Corruption",
+    rightTag: "PDFJutsu (Safe Refusal)",
+    summary: "Urdu, Arabic, Hindi & Chinese editing are refused safely today instead of printing boxes or overlapping text (shipping in Phases 2–4).",
   },
 };
 
@@ -121,7 +121,7 @@ function ComparisonSheet({
                 : "text-xs text-neutral-500"
             }
           >
-            {isBroken ? "Font silently swapped → Times / Arial" : "Payment terms: Net 14 days · 0.00% drift"}
+            {isBroken ? "Font silently swapped → Times / Arial" : "Payment terms: Net 14 days · Verified locally"}
           </span>
           <div className="flex items-baseline gap-4">
             <span className="text-sm font-bold sm:text-base">Total Due:</span>
@@ -193,9 +193,9 @@ function ComparisonSheet({
   return (
     <div className="flex size-full flex-col bg-[#FCFBF7] text-[#141416]">
       <div className="flex items-center justify-between bg-[#15161B] px-6 py-4 text-white sm:px-9">
-        <span className="text-xs font-semibold sm:text-sm">PDFJutsu — Urdu &amp; Arabic RTL Proof</span>
+        <span className="text-xs font-semibold sm:text-sm">PDFJutsu — Multilingual Safety Preview</span>
         <span className="font-mono text-[11px] text-neutral-400">
-          {isBroken ? "No OpenType Shaping" : "HarfBuzz + BiDi UAX #9"}
+          {isBroken ? "Damages File Silently" : "Disabled Until Phase 3 Passes"}
         </span>
       </div>
       <div className="flex flex-1 flex-col justify-center p-6 sm:p-10">
@@ -245,8 +245,8 @@ const COMPARE_ROWS = [
   {
     icon: typeIcon,
     label: "Font handling",
-    cloud: "Silently swaps subset fonts to generic Arial or Times",
-    local: "5-tier honest font resolution — keeps original or shows exact match",
+    cloud: "Silently swaps subset fonts or stamps missing-glyph boxes",
+    local: "Checks HarfBuzz glyph coverage first and discloses every fallback",
   },
   {
     icon: hardDriveIcon,
@@ -256,9 +256,9 @@ const COMPARE_ROWS = [
   },
   {
     icon: languagesIcon,
-    label: "Urdu & Arabic RTL",
-    cloud: "Splits letters apart and reverses digits on save",
-    local: "HarfBuzz WASM contextual shaping + Unicode BiDi UAX #9",
+    label: "Urdu, Arabic, Hindi & CJK",
+    cloud: "Breaks letters, overlaps old text, or prints empty boxes",
+    local: "Refused safely today until pixel-verified support ships (Phases 2–4)",
   },
   {
     icon: fileSignatureIcon,
@@ -288,11 +288,11 @@ export default function ProofAndPrivacy() {
       <div className="mx-auto max-w-3xl text-center">
         <p className="text-sm font-medium text-vermilion">Before / After proof</p>
         <h2 className="mt-3 text-4xl font-semibold leading-[1.06] tracking-tight sm:text-6xl">
-          Every pixel outside your edit stays{" "}
-          <span className="text-vermilion">untouched.</span>
+          Verify every edit.{" "}
+          <span className="text-vermilion">Never corrupt a file.</span>
         </h2>
         <p className="mt-4 text-base text-mist sm:text-lg">
-          Drag to compare typical editors against PDFJutsu — zero silent font swaps, zero uploads.
+          Compare silent font swaps and broken output against PDFJutsu’s honest fallback and rollback guard.
         </p>
       </div>
 

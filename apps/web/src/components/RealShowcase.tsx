@@ -23,10 +23,10 @@ const COMPARE_DOCS: Record<
     caption: "Heading edited in place — two-column body layout stays aligned.",
   },
   rtl: {
-    label: "Urdu & Arabic",
+    label: "Urdu (Roadmap)",
     before: "/media/rtl-before.webp",
     after: "/media/rtl-after.webp",
-    caption: "Right-to-left Urdu edited cleanly with connected letters and intact numbers.",
+    caption: "Urdu editing is currently disabled in Studio until Phases 2–3 pass full pixel and text verification.",
   },
 };
 
@@ -58,7 +58,7 @@ export const RealShowcase: React.FC = () => {
           className={`showcase-tab ${tab === "invoice" ? "is-active" : ""}`}
           onClick={() => setTab("invoice")}
         >
-          Invoice · Same Font
+          Invoice · Subset Check
         </button>
         <button
           type="button"
@@ -67,7 +67,7 @@ export const RealShowcase: React.FC = () => {
           className={`showcase-tab ${tab === "rtl" ? "is-active" : ""}`}
           onClick={() => setTab("rtl")}
         >
-          Urdu &amp; Arabic
+          Multilingual Guard
         </button>
         <button
           type="button"

@@ -44,11 +44,11 @@ export function BrowserIcon({
 }
 
 const GUIDE_ITEMS = [
-  { path: "/edit-pdf-without-changing-font", label: "Edit PDF without changing font" },
+  { path: "/edit-pdf-without-changing-font", label: "Honest PDF font handling" },
   { path: "/why-does-the-font-change-when-i-edit-a-pdf", label: "Why PDF fonts change" },
-  { path: "/edit-pdf-same-font", label: "Same-font PDF editor" },
-  { path: "/edit-pdf-without-losing-formatting", label: "Keep PDF formatting intact" },
-  { path: "/urdu-arabic-pdf-editor", label: "Urdu & Arabic RTL editor" },
+  { path: "/edit-pdf-same-font", label: "Embedded font & fallback guide" },
+  { path: "/edit-pdf-without-losing-formatting", label: "Safe edits & rollback guard" },
+  { path: "/urdu-arabic-pdf-editor", label: "Urdu & Arabic roadmap" },
   { path: "/offline-pdf-editor", label: "100% offline verification" },
 ] as const;
 

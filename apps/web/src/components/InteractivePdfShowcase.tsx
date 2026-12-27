@@ -93,8 +93,8 @@ const DOC_META: Record<
     icon: columns2Icon,
   },
   rtl: {
-    label: "Urdu & Arabic RTL",
-    shortLabel: "Urdu RTL",
+    label: "Urdu (Safety Guard)",
+    shortLabel: "Urdu · Guard",
     fileName: "urdu-rtl.pdf",
     icon: languagesIcon,
   },
@@ -144,14 +144,14 @@ const TOUR_STEPS = [
     mode: "diff" as StageMode,
     activeField: null,
     invoiceTotal: "$2,850.00",
-    caption: "3. Before / After diff verifies 0.00% pixel drift everywhere outside your edited line.",
+    caption: "3. Post-edit render check verifies layout and automatically rolls back on overlap or overflow.",
   },
   {
     doc: "rtl" as DocTabId,
     mode: "edit" as StageMode,
-    activeField: "heading",
+    activeField: null,
     invoiceTotal: "$2,850.00",
-    caption: "4. HarfBuzz WASM keeps Urdu & Arabic letters connected while inline digits stay left-to-right.",
+    caption: "4. Unsupported scripts (Urdu, Arabic, Hindi, Chinese) are refused safely instead of damaging the PDF.",
   },
   {
     doc: "signed" as DocTabId,
@@ -232,13 +232,13 @@ export default function InteractivePdfShowcase({
     : mode === "legacy"
       ? "Compare mode: Legacy editors silently substitute Arial/Times and push columns out of alignment."
       : mode === "diff"
-        ? "Drag the vermilion divider — 0.00% of pixels outside your edited line changed."
+        ? "Drag the vermilion divider — inspect Before vs After locally before exporting."
         : doc === "invoice"
           ? "Click any highlighted text on the invoice and type — try typing a '5' or '9' to test subset detection."
           : doc === "memo"
-            ? "Edit the header or left column live — the right column and rules stay pixel-locked."
+            ? "Edit the header or left column live — post-edit checks block collisions with the right column."
             : doc === "rtl"
-              ? "Type Urdu or Arabic mixed with numbers — letters stay contextually joined via HarfBuzz."
+              ? "Urdu, Arabic, Hindi & Chinese editing are currently disabled in Studio until Phases 2–4 pass pixel tests."
               : "PDFJutsu reads /Sig ByteRange dictionaries automatically so signed originals are never corrupted.";
 
   return (
@@ -420,7 +420,7 @@ export default function InteractivePdfShowcase({
                         <div className="mb-3 flex items-center justify-between rounded-lg border border-emerald-700/20 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
                           <span className="inline-flex items-center gap-1.5">
                             <Icon icon={checkCircle2Icon} className="size-3.5" aria-hidden="true" />
-                            0.00% outside edited lines changed
+                            Post-edit render verification passed
                           </span>
                           <span className="font-mono text-[11px]">Drag divider</span>
                         </div>
@@ -680,7 +680,7 @@ export default function InteractivePdfShowcase({
                             <span>East Region Status</span>
                             {mode === "diff" && (
                               <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">
-                                0.00% drift
+                                Verified locally
                               </span>
                             )}
                           </div>
@@ -712,38 +712,35 @@ export default function InteractivePdfShowcase({
                   </div>
                 )}
 
-                {/* ─── DOCUMENT 3: URDU & ARABIC RTL ─── */}
+                {/* ─── DOCUMENT 3: MULTILINGUAL SAFETY GUARD ─── */}
                 {doc === "rtl" && (
                   <div className="overflow-hidden">
                     <div className="flex items-center justify-between bg-[#15161B] px-5 py-3.5 text-white">
-                      <span className="text-xs font-semibold">PDFJutsu — Urdu &amp; Arabic RTL Engine</span>
-                      <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                        HarfBuzz WASM + BiDi UAX #9
+                      <span className="text-xs font-semibold">PDFJutsu — Multilingual Safety Guard</span>
+                      <span className="rounded-full bg-amber-500/20 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300">
+                        In Development (Phases 2–4)
                       </span>
                     </div>
                     <div className="p-5 sm:p-7">
+                      <div className="mb-4 rounded-xl border border-amber-400/50 bg-amber-50 p-3 text-left text-xs leading-relaxed text-amber-950">
+                        <strong>Editing disabled on Urdu, Arabic, Hindi &amp; Chinese lines:</strong>{" "}
+                        PDFJutsu refuses unsafe edits instead of overlapping old text or printing empty boxes while line grouping and HarfBuzz CID positioning are built.
+                      </div>
                       <div
                         dir={mode === "legacy" ? "ltr" : "rtl"}
                         className="border-b border-neutral-200 pb-4 text-right"
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            stopTourOnInteract();
-                            setActiveField("heading");
-                          }}
-                          className={`font-rtl-preview cursor-text rounded px-2 py-1 text-xl leading-relaxed font-semibold transition-all sm:text-2xl ${
+                        <span
+                          className={`font-rtl-preview inline-block rounded px-2 py-1 text-xl leading-relaxed font-semibold sm:text-2xl ${
                             mode === "legacy"
                               ? "bg-rose-50 tracking-[0.28em] text-rose-800 ring-1 ring-rose-300"
-                              : activeField === "heading"
-                                ? "bg-vermilion/10 text-[#141416] ring-2 ring-[#C83223]"
-                                : "text-[#141416] hover:bg-black/[0.04]"
+                              : "text-[#141416]"
                           }`}
                         >
                           {mode === "legacy"
                             ? "ی گ ی ئ ا د ا  ل م ک م ، 054,1  م ق ر  ل ک"
                             : rtl.heading}
-                        </button>
+                        </span>
                       </div>
 
                       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -757,32 +754,13 @@ export default function InteractivePdfShowcase({
 
                       <div className="mt-4 rounded-lg border border-neutral-200 bg-[#F4F3EE] p-3.5 text-right">
                         <div className="font-rtl-preview text-sm text-neutral-700" dir="rtl">
-                          اصلی فونٹ اور دائیں سے بائیں ترتیب محفوظ رہتی ہے۔
+                          فائل کو محفوظ رکھنے کے لیے اس اسکرپٹ میں ترمیم ابھی عارضی طور پر بند ہے۔
                         </div>
                         <div className="mt-2 flex items-center justify-between text-xs text-neutral-500">
                           <span className="font-mono font-semibold text-neutral-700">INV-UR-2026-09</span>
-                          <span className="font-rtl-preview" dir="rtl">
-                            گاہک کا نام: نارتھ ونڈ ٹریڈنگ کمپنی
-                          </span>
+                          <span className="font-mono text-[11px] text-amber-800">Read-only · Zero damage</span>
                         </div>
                       </div>
-
-                      {mode === "edit" && (
-                        <div className="mt-4 flex items-center gap-2 rounded-lg border border-[#C83223]/30 bg-white p-2.5 shadow-sm">
-                          <input
-                            type="text"
-                            dir="rtl"
-                            aria-label="Edit Urdu RTL heading"
-                            value={rtl.heading}
-                            onFocus={stopTourOnInteract}
-                            onChange={(e) => {
-                              stopTourOnInteract();
-                              setRtl((prev) => ({ ...prev, heading: e.target.value }));
-                            }}
-                            className="font-rtl-preview w-full rounded border border-neutral-300 px-3 py-1.5 text-sm text-[#141416] focus:border-[#C83223] focus:outline-none"
-                          />
-                        </div>
-                      )}
                     </div>
                   </div>
                 )}

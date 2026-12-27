@@ -21,8 +21,8 @@ const FAQ_GROUPS = [
       },
       {
         id: "rtl-urdu",
-        q: "Does Urdu and Arabic stay connected?",
-        a: "Yes. Local HarfBuzz WASM + Unicode BiDi keep cursive letters connected right-to-left while inline English and digits stay LTR.",
+        q: "Are Urdu, Arabic, Hindi, and Chinese supported yet?",
+        a: "Not yet — editing non-Latin scripts and fragmented multi-object lines is intentionally disabled right now so your PDF is never damaged with missing-glyph boxes or overlapping text. Latin comes first, followed by Urdu & Arabic, Hindi, and Chinese once each passes pixel and text tests.",
       },
       {
         id: "custom-font",
@@ -121,7 +121,7 @@ export default function ClosingSection({
       <section className={`${wrap} pb-24 pt-6 sm:pb-36 sm:pt-10`}>
         <div className="rounded-[2rem] bg-vermilion px-6 py-20 text-center text-ink sm:py-28">
           <h2 className="mx-auto max-w-3xl text-4xl font-semibold leading-[1.04] tracking-tight sm:text-6xl">
-            Fix the typo. Keep the font. Never upload.
+            Edit locally. Verify every edit. Never upload.
           </h2>
           <p className="mx-auto mt-5 max-w-xl text-base text-ink/80 sm:text-lg">
             Start editing locally inside your browser right now, or add the {browserLabel} extension to edit any PDF you open online.

@@ -1,6 +1,7 @@
 import { init as initPdfium, type WrappedPdfiumModule } from "@embedpdf/pdfium";
 import { PDFDocument } from "pdf-lib";
 import {
+  EditRefusedError,
   type DocumentInspection,
   type EditTextOptions,
   type EditTextResult,
@@ -22,7 +23,13 @@ import {
   type TextSearchMatch,
   normalizeFontFamily,
 } from "@pdfjutsu/shared";
-import { HonestFontResolver } from "./font-resolver.js";
+import { HonestFontResolver, extractSupportedCodePoints } from "./font-resolver.js";
+import {
+  checkScriptSupport,
+  evaluateObjectEditability,
+  verifyPostEditRenderAndLayout,
+  verifyShapedGlyphCoverage,
+} from "./edit-safety.js";
 import { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
 import { containsRtl, containsUrdu, shapeRtlText } from "./rtl-shaper.js";
 import { groupTextObjectsIntoLines } from "./text-layout.js";
@@ -133,6 +140,9 @@ interface LoadedDocHandle {
   originalBytes: Uint8Array;
   currentBytes: Uint8Array;
   dirty: boolean;
+  canModify: boolean;
+  modificationRestrictionReason?: string;
+  hasDigitalSignature: boolean;
   origDoc?: { docPtr: number; memPtr: number };
 }
 
@@ -524,12 +534,38 @@ export class PdfJutsuEngine {
     }
   }
 
+  private readDocModifyPermission(docPtr: number): { canModify: boolean; reason?: string } {
+    const m = this.ensureInit();
+    const getRev = (m as unknown as { FPDF_GetSecurityHandlerRevision?: (d: number) => number })
+      .FPDF_GetSecurityHandlerRevision;
+    const getPerms = (m as unknown as { FPDF_GetDocPermissions?: (d: number) => number })
+      .FPDF_GetDocPermissions;
+    if (typeof getRev !== "function" || typeof getPerms !== "function") {
+      return { canModify: true };
+    }
+    const rev = getRev(docPtr);
+    if (rev < 0) return { canModify: true };
+    const perms = getPerms(docPtr);
+    // PDF 1.7 Table 22 bit 4 (1 << 3 = 0x08): Modify the contents of the document
+    if ((perms & 0x08) === 0) {
+      return {
+        canModify: false,
+        reason:
+          "This PDF restricts content modification (modify=none). Editing is disabled to respect document permissions.",
+      };
+    }
+    return { canModify: true };
+  }
+
   private reloadActiveFromBytes(bytes: Uint8Array): void {
     const m = this.ensureInit();
     const prev = this.ensureDoc();
     const copy = new Uint8Array(bytes);
     const memPtr = this.allocBytes(copy);
-    const docPtr = m.FPDF_LoadMemDocument(memPtr, copy.byteLength, "");
+    let docPtr = m.FPDF_LoadMemDocument(memPtr, copy.byteLength, prev.password);
+    if (!docPtr && prev.password) {
+      docPtr = m.FPDF_LoadMemDocument(memPtr, copy.byteLength, "");
+    }
     if (!docPtr) {
       this.free(memPtr);
       throw new Error("Failed to reload modified PDF bytes in PDFium.");
@@ -600,6 +636,9 @@ export class PdfJutsuEngine {
       throw new Error("Could not open PDF document. The file may be corrupted or password-protected.");
     }
 
+    const perm = this.readDocModifyPermission(docPtr);
+    const sigCount = m.FPDF_GetSignatureCount(docPtr);
+
     this.active = {
       docPtr,
       memPtr,
@@ -608,6 +647,9 @@ export class PdfJutsuEngine {
       originalBytes: copy,
       currentBytes: copy,
       dirty: false,
+      canModify: perm.canModify,
+      modificationRestrictionReason: perm.reason,
+      hasDigitalSignature: sigCount > 0,
     };
     this.undoStack = [];
     this.undoStackBytes = 0;
@@ -686,12 +728,15 @@ export class PdfJutsuEngine {
       }
     }
 
+    const doc = this.ensureDoc();
     return {
       fileName,
       byteLength: currentBytes.byteLength,
       pageCount,
       hasDigitalSignature: signatures.length > 0,
       signatures,
+      canModify: doc.canModify,
+      modificationRestrictionReason: doc.modificationRestrictionReason,
       embeddedFonts: Array.from(fontMap.values()),
       scannedPages,
     };
@@ -828,6 +873,20 @@ export class PdfJutsuEngine {
       }
 
       const isScanned = textObjects.length === 0 && imageObjectCount > 0;
+      const activeDoc = this.ensureDoc();
+      for (const obj of textObjects) {
+        const decision = evaluateObjectEditability({
+          obj,
+          allObjects: textObjects,
+          pageCmapErrorCount: cmapErrorCount,
+          canModify: activeDoc.canModify,
+          modificationRestrictionReason: activeDoc.modificationRestrictionReason,
+          hasDigitalSignature: activeDoc.hasDigitalSignature,
+        });
+        obj.editable = decision.editable;
+        obj.disabledCode = decision.code;
+        obj.disabledReason = decision.reason;
+      }
       const lines = groupTextObjectsIntoLines(pageIndex, textObjects);
 
       const inspection: PageInspection = {
@@ -926,6 +985,50 @@ export class PdfJutsuEngine {
         }
         this.lastRenderMs = nowMs() - t0;
         return bitmap;
+      } finally {
+        m.FPDFBitmap_Destroy(bmp);
+      }
+    } finally {
+      m.FPDF_ClosePage(page);
+    }
+  }
+
+  /**
+   * Renders a page bitmap directly without mutating or evicting renderCache entries.
+   * Used by Phase 1 post-edit render verification so verification stays fast and isolated.
+   */
+  private renderPageBitmapRaw(pageIndex: number, scale = 1.5): RenderedPageBitmap {
+    const m = this.ensureInit();
+    const { docPtr } = this.ensureDoc();
+    const page = m.FPDF_LoadPage(docPtr, pageIndex);
+    if (!page) {
+      throw new Error(`Cannot render page ${pageIndex}.`);
+    }
+    try {
+      const wPt = m.FPDF_GetPageWidthF(page);
+      const hPt = m.FPDF_GetPageHeightF(page);
+      const effScale = this.computeEffectiveScale(wPt, hPt, scale);
+      const width = Math.max(1, Math.round(wPt * effScale));
+      const height = Math.max(1, Math.round(hPt * effScale));
+      const bmp = m.FPDFBitmap_CreateEx(width, height, FPDFBitmap_BGRA, 0, 0);
+      try {
+        m.FPDFBitmap_FillRect(bmp, 0, 0, width, height, 0xffffffff);
+        m.FPDF_RenderPageBitmap(bmp, page, 0, 0, width, height, 0, FPDF_RENDER_FLAGS_CRISP_RGBA);
+        const bufPtr = m.FPDFBitmap_GetBuffer(bmp);
+        const stride = m.FPDFBitmap_GetStride(bmp);
+        const rowBytes = width * 4;
+        const heap = this.heap;
+        let rgba: Uint8ClampedArray;
+        if (stride === rowBytes) {
+          rgba = new Uint8ClampedArray(heap.subarray(bufPtr, bufPtr + rowBytes * height));
+        } else {
+          rgba = new Uint8ClampedArray(rowBytes * height);
+          for (let y = 0; y < height; y++) {
+            const srcStart = bufPtr + y * stride;
+            rgba.set(heap.subarray(srcStart, srcStart + rowBytes), y * rowBytes);
+          }
+        }
+        return { pageIndex, width, height, scale: effScale, rgba };
       } finally {
         m.FPDFBitmap_Destroy(bmp);
       }
@@ -1125,7 +1228,11 @@ export class PdfJutsuEngine {
   }
 
   /**
-   * True in-place text editing with 5-Tier Honest Font Resolution + HarfBuzz RTL shaping.
+   * True in-place text editing with Phase 1 Never-Break-a-File safety gates:
+   *  1. Pre-edit document permission, signature, CMap, script, and fragmentation checks
+   *  2. Pre-edit HarfBuzz + cmap glyph coverage check on the chosen font (zero .notdef)
+   *  3. Post-edit render + layout + overlap + margin + outside-ROI verification
+   *  4. Automatic byte-exact rollback and clear EditRefusedError explanation on any failure
    */
   async editText(
     pageIndex: number,
@@ -1137,10 +1244,26 @@ export class PdfJutsuEngine {
     const m = this.ensureInit();
     const doc = this.ensureDoc();
 
-    // Capture baseline bitmap before first mutation on this page for Before/After Diff!
-    const diffScale = options?.baselineScale ?? 1.5;
-    if (!this.baselineRenderByPage.has(`${pageIndex}@${diffScale.toFixed(2)}`)) {
-      this.renderPage(pageIndex, diffScale, { captureBaseline: true });
+    // --- Phase 1 Pre-Edit Safety Gates (before mutating or pushing undo state!) ---
+    if (!doc.canModify) {
+      throw new EditRefusedError(
+        "DOCUMENT_READ_ONLY",
+        doc.modificationRestrictionReason ||
+          "This PDF restricts content modification (modify=none). Editing is disabled.",
+      );
+    }
+    if (doc.hasDigitalSignature && !options?.allowSignedEdit) {
+      throw new EditRefusedError(
+        "DIGITALLY_SIGNED",
+        "This PDF contains a cryptographic digital signature. Editing text invalidates the signature; confirm editing a copy first.",
+      );
+    }
+    const newTextScript = checkScriptSupport(newText);
+    if (!newTextScript.supported) {
+      throw new EditRefusedError(
+        "UNSUPPORTED_SCRIPT",
+        newTextScript.reason || "This script is not yet supported for safe editing.",
+      );
     }
 
     const parsedIdx = Number(objectId.split("-o")[1]);
@@ -1148,9 +1271,53 @@ export class PdfJutsuEngine {
       throw new Error(`Invalid text objectId "${objectId}".`);
     }
 
+    const beforePageInfo = this.inspectPage(pageIndex);
+    const beforeTargetObj = beforePageInfo.textObjects.find((o) => o.id === objectId);
+    if (beforeTargetObj) {
+      const decision = evaluateObjectEditability({
+        obj: beforeTargetObj,
+        allObjects: beforePageInfo.textObjects,
+        pageCmapErrorCount: beforePageInfo.cmapErrorCount,
+        canModify: doc.canModify,
+        modificationRestrictionReason: doc.modificationRestrictionReason,
+        hasDigitalSignature: doc.hasDigitalSignature,
+        allowSignedEdit: options?.allowSignedEdit,
+      });
+      if (!decision.editable) {
+        throw new EditRefusedError(
+          decision.code ?? "UNSUPPORTED_SCRIPT",
+          decision.reason ?? "This text object cannot be edited safely yet.",
+        );
+      }
+    }
+
+    // Capture baseline bitmap before first mutation on this page for Before/After Diff!
+    const diffScale = options?.baselineScale ?? 1.5;
+    if (!this.baselineRenderByPage.has(`${pageIndex}@${diffScale.toFixed(2)}`)) {
+      this.renderPage(pageIndex, diffScale, { captureBaseline: true });
+    }
+
+    // Snapshot exact pre-edit state for atomic rollback if post-edit verification fails
+    const preEditBytes = new Uint8Array(this.getMaterializedBytes());
+    const preEditUndoLen = this.undoStack.length;
+    const preEditUndoBytes = this.undoStackBytes;
+    const preEditRedoStack = [...this.redoStack];
+    const preEditRois = [...(this.editedRectsByPage.get(pageIndex) ?? [])];
+    const verifyScale = Math.min(diffScale, 1.5);
+    const beforeVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+
     const page = m.FPDF_LoadPage(doc.docPtr, pageIndex);
     if (!page) throw new Error(`Page ${pageIndex} not found.`);
     const textPage = m.FPDFText_LoadPage(page);
+
+    let previousText = "";
+    let oldBounds: PdfRect = { left: 0, bottom: 0, right: 0, top: 0 };
+    let updatedBounds: PdfRect = { left: 0, bottom: 0, right: 0, top: 0 };
+    let effectiveFontSize = 12;
+    let effectiveColor: PdfColor = { r: 17, g: 17, b: 19, a: 255 };
+    let shapedWithHarfBuzz = false;
+    let styleOrMatrixChanged = false;
+    let fontReport!: FontMatchReport;
 
     try {
       const obj = m.FPDFPage_GetObject(page, parsedIdx);
@@ -1158,8 +1325,8 @@ export class PdfJutsuEngine {
         throw new Error(`Text object ${objectId} not found on page ${pageIndex}.`);
       }
 
-      const previousText = this.getTextObjString(obj, textPage);
-      const oldBounds = this.getObjBounds(obj);
+      previousText = this.getTextObjString(obj, textPage);
+      oldBounds = this.getObjBounds(obj);
       const oldMatrix = this.getObjMatrix(obj);
       const origDecomp = decomposeTextMatrix(oldMatrix);
       const fillColor = this.getObjFillColor(obj);
@@ -1175,8 +1342,39 @@ export class PdfJutsuEngine {
           italic: options?.italic,
         },
       );
-      const effectiveFontSize = options?.fontSize ?? fontSize;
-      const effectiveColor = options?.fillColor ?? fillColor;
+      fontReport = resolved.report;
+
+      // --- Phase 1 Pre-Edit HarfBuzz Shaping & Glyph Coverage Verification ---
+      if (resolved.replacementFontBytes) {
+        const cov = verifyShapedGlyphCoverage(newText, resolved.replacementFontBytes);
+        if (!cov.ok) {
+          throw new EditRefusedError(
+            "MISSING_GLYPHS",
+            `Chosen font "${resolved.report.resolvedFontName}" is missing glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Edit was refused so no missing-glyph boxes appear.`,
+            { missingChars: cov.missingChars },
+          );
+        }
+      } else if (resolved.report.tier === 1) {
+        if (embeddedBytes && extractSupportedCodePoints(embeddedBytes) !== null) {
+          const cov = verifyShapedGlyphCoverage(newText, embeddedBytes);
+          if (!cov.ok) {
+            throw new EditRefusedError(
+              "MISSING_GLYPHS",
+              `Embedded font "${resolved.report.originalFontName}" is missing shaped glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Edit was refused.`,
+              { missingChars: cov.missingChars },
+            );
+          }
+        }
+      } else {
+        throw new EditRefusedError(
+          "MISSING_GLYPHS",
+          `No verified font binary is available for "${resolved.report.resolvedFontName}". Upload a .ttf/.otf font that covers your characters.`,
+          { missingChars: resolved.report.missingChars },
+        );
+      }
+
+      effectiveFontSize = options?.fontSize ?? fontSize;
+      effectiveColor = options?.fillColor ?? fillColor;
 
       const resolvedName = resolved.report.resolvedFontName || "";
       const resolvedFontIsBold = /bold|black|heavy/i.test(resolvedName);
@@ -1198,6 +1396,13 @@ export class PdfJutsuEngine {
         (options?.horizontalScale !== undefined && Math.abs(targetHorizScale - origDecomp.horizontalScale) > 0.005) ||
         (options?.rotationDeg !== undefined && Math.abs(targetRotDeg - origDecomp.rotationDeg) > 0.05) ||
         (options?.italic !== undefined && Math.abs(targetSkewX - origDecomp.skewX) > 0.005);
+      styleOrMatrixChanged =
+        matrixChanged ||
+        Boolean(options?.fillColor) ||
+        options?.bold !== undefined ||
+        options?.renderMode !== undefined ||
+        Boolean(options?.preferredUserFontName) ||
+        Boolean(options?.preferredFallbackKey);
 
       const applyTextStyle = (targetObj: number) => {
         if (options?.fillColor) {
@@ -1220,7 +1425,6 @@ export class PdfJutsuEngine {
 
       // Shape Urdu/Arabic via BiDi + HarfBuzz WASM when RTL text is entered
       let textForPdfium = newText;
-      let shapedWithHarfBuzz = false;
       if (isRtl) {
         const shapeResult = shapeRtlText(newText, resolved.replacementFontBytes ?? embeddedBytes ?? undefined);
         textForPdfium = shapeResult.visualJoinedText;
@@ -1229,7 +1433,7 @@ export class PdfJutsuEngine {
 
       this.pushUndoSnapshot();
 
-      let updatedBounds = oldBounds;
+      updatedBounds = oldBounds;
       if (resolved.report.tier === 1 && !resolved.replacementFontBytes && !isRtl) {
         // Tier 1: True in-place edit using the exact embedded PDF font!
         const u16Ptr = this.allocUtf16Le(textForPdfium);
@@ -1308,32 +1512,10 @@ export class PdfJutsuEngine {
         m.FPDFPage_InsertObjectAtIndex(page, newObj, parsedIdx);
         updatedBounds = this.getObjBounds(newObj);
       } else {
-        // Fallback direct set if no replacement bytes registered
-        const u16Ptr = this.allocUtf16Le(textForPdfium);
-        try {
-          m.FPDFText_SetText(obj, u16Ptr);
-        } finally {
-          this.free(u16Ptr);
-        }
-        applyTextStyle(obj);
-        if (matrixChanged) {
-          const targetScaleY =
-            options?.fontSize !== undefined && fontSize > 0
-              ? origDecomp.scaleY * (effectiveFontSize / fontSize)
-              : origDecomp.scaleY;
-          this.setObjMatrix(
-            obj,
-            composeTextMatrix({
-              scaleY: targetScaleY,
-              horizontalScale: targetHorizScale,
-              skewX: targetSkewX,
-              rotationDeg: targetRotDeg,
-              e: oldMatrix.e,
-              f: oldMatrix.f,
-            }),
-          );
-        }
-        updatedBounds = this.getObjBounds(obj);
+        throw new EditRefusedError(
+          "MISSING_GLYPHS",
+          "No verified font binary available to apply this edit safely.",
+        );
       }
 
       m.FPDFPage_GenerateContent(page);
@@ -1351,23 +1533,60 @@ export class PdfJutsuEngine {
 
       doc.dirty = true;
       this.invalidatePageCaches(pageIndex);
-      this.lastEditMs = nowMs() - editT0;
-
-      return {
-        objectId,
-        pageIndex,
-        previousText,
-        newText,
-        fontReport: resolved.report,
-        updatedBounds,
-        shapedWithHarfBuzz,
-        fontSize: effectiveFontSize,
-        fillColor: effectiveColor,
-      };
     } finally {
       m.FPDFText_ClosePage(textPage);
       m.FPDF_ClosePage(page);
     }
+
+    // --- Phase 1 Post-Edit Render, Overlap, Margin & Readback Verification + Rollback ---
+    const afterPageInfo = this.inspectPage(pageIndex);
+    const afterVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+    const verification = verifyPostEditRenderAndLayout({
+      beforeBmp: beforeVerifyBmp,
+      afterBmp: afterVerifyBmp,
+      pageWidthPt: beforePageInfo.widthPt,
+      pageHeightPt: beforePageInfo.heightPt,
+      previousText,
+      newText,
+      styleOrMatrixChanged,
+      targetObjId: objectId,
+      oldBounds,
+      updatedBounds,
+      beforeObjects: beforePageInfo.textObjects,
+      afterObjects: afterPageInfo.textObjects,
+    });
+
+    if (!verification.ok) {
+      // Atomic rollback to byte-exact pre-edit document + restore undo/redo/ROI state!
+      this.reloadActiveFromBytes(preEditBytes);
+      this.undoStack.length = preEditUndoLen;
+      this.undoStackBytes = preEditUndoBytes;
+      this.redoStack = preEditRedoStack;
+      if (preEditRois.length === 0) {
+        this.editedRectsByPage.delete(pageIndex);
+      } else {
+        this.editedRectsByPage.set(pageIndex, preEditRois);
+      }
+      throw new EditRefusedError(
+        verification.code ?? "RENDER_VERIFICATION_FAILED",
+        verification.reason ?? "Post-edit verification failed; changes were rolled back.",
+        { rolledBack: true },
+      );
+    }
+
+    this.lastEditMs = nowMs() - editT0;
+
+    return {
+      objectId,
+      pageIndex,
+      previousText,
+      newText,
+      fontReport,
+      updatedBounds,
+      shapedWithHarfBuzz,
+      fontSize: effectiveFontSize,
+      fillColor: effectiveColor,
+    };
   }
 
   /**
@@ -1383,6 +1602,20 @@ export class PdfJutsuEngine {
   ): Promise<EditTextResult> {
     const m = this.ensureInit();
     const doc = this.ensureDoc();
+    if (!doc.canModify) {
+      throw new EditRefusedError(
+        "DOCUMENT_READ_ONLY",
+        doc.modificationRestrictionReason ||
+          "This PDF restricts content modification (modify=none).",
+      );
+    }
+    const scriptCheck = checkScriptSupport(text);
+    if (!scriptCheck.supported) {
+      throw new EditRefusedError(
+        "UNSUPPORTED_SCRIPT",
+        scriptCheck.reason || "This script is not yet supported.",
+      );
+    }
     const isRtl = containsRtl(text);
     const preferUrdu = containsUrdu(text);
 
@@ -1400,7 +1633,19 @@ export class PdfJutsuEngine {
     });
 
     if (!resolved.replacementFontBytes) {
-      throw new Error("No font binary available for overlay text. Register fallback fonts first.");
+      throw new EditRefusedError(
+        "MISSING_GLYPHS",
+        "No font binary available for overlay text. Register fallback fonts first.",
+      );
+    }
+
+    const cov = verifyShapedGlyphCoverage(text, resolved.replacementFontBytes);
+    if (!cov.ok) {
+      throw new EditRefusedError(
+        "MISSING_GLYPHS",
+        `Font "${resolved.report.resolvedFontName}" is missing glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Overlay refused.`,
+        { missingChars: cov.missingChars },
+      );
     }
 
     let textForPdfium = text;

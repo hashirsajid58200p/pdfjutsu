@@ -78,42 +78,33 @@ describe("Phase 3 — Urdu & Arabic HarfBuzz RTL Shaping + Real-World Edge-Case 
     expect(arabicShaped.visualJoinedText).toContain("2026");
   });
 
-  it("edits 06-urdu-rtl.pdf & 07-arabic-rtl.pdf in-place with HarfBuzz shaping and 0% outside-ROI corruption", async () => {
+  it("honestly disables and refuses RTL edits on 06-urdu-rtl.pdf & 07-arabic-rtl.pdf in Phase 1 with zero pixel damage", async () => {
     loadAllFallbackFonts(engine);
 
-    // 1. Urdu fixture
-    const urduBytes = new Uint8Array(fs.readFileSync(path.join(FIXTURES_DIR, "06-urdu-rtl.pdf")));
-    await engine.openDocument(urduBytes, "06-urdu-rtl.pdf");
-    const urduPage = engine.inspectPage(0);
-    const urduRtlObj = urduPage.textObjects.find((o) => o.isRtl);
-    expect(urduRtlObj).toBeDefined();
+    for (const item of [
+      { file: "06-urdu-rtl.pdf", replacement: "تجارتی رسید — PKR 68,000" },
+      { file: "07-arabic-rtl.pdf", replacement: "تَحْرِيرُ PDFJutsu بِدُونِ تَغْيِيرِ الخَطِّ" },
+    ]) {
+      const bytes = new Uint8Array(fs.readFileSync(path.join(FIXTURES_DIR, item.file)));
+      await engine.openDocument(bytes, item.file);
+      const page = engine.inspectPage(0);
+      const rtlObj = page.textObjects.find((o) => o.isRtl);
+      expect(rtlObj).toBeDefined();
+      expect(rtlObj!.editable).toBe(false);
+      expect(rtlObj!.disabledReason).toBeTruthy();
 
-    const urduEdit = await engine.editText(0, urduRtlObj!.id, "تجارتی رسید — PKR 68,000");
-    expect(urduEdit.shapedWithHarfBuzz).toBe(true);
-    const urduDiff = engine.computePageDiff(0, 1.5);
-    expect(urduDiff.outsideDiffPercent).toBe(0);
-    expect(urduDiff.changedInsideRoiPixels).toBeGreaterThan(20);
-    expect(urduDiff.passed).toBe(true);
+      const beforeBmp = engine.renderPage(0, 1.5);
+      await expect(engine.editText(0, rtlObj!.id, item.replacement)).rejects.toThrow(/Urdu|Arabic|disabled|supported/i);
 
-    // Render PNG buffer check (ensures valid RGBA raster output for visual inspection)
-    const urduBmp = engine.renderPage(0, 1.5);
-    const png = new PNG({ width: urduBmp.width, height: urduBmp.height });
-    png.data.set(urduBmp.rgba);
-    expect(PNG.sync.write(png).byteLength).toBeGreaterThan(10_000);
+      const afterBmp = engine.renderPage(0, 1.5);
+      expect(Buffer.compare(Buffer.from(afterBmp.rgba.buffer, afterBmp.rgba.byteOffset, afterBmp.rgba.byteLength), Buffer.from(beforeBmp.rgba.buffer, beforeBmp.rgba.byteOffset, beforeBmp.rgba.byteLength))).toBe(0);
 
-    // 2. Arabic fixture
-    const arBytes = new Uint8Array(fs.readFileSync(path.join(FIXTURES_DIR, "07-arabic-rtl.pdf")));
-    await engine.openDocument(arBytes, "07-arabic-rtl.pdf");
-    const arPage = engine.inspectPage(0);
-    const arRtlObj = arPage.textObjects.find((o) => o.isRtl);
-    expect(arRtlObj).toBeDefined();
-
-    const arEdit = await engine.editText(0, arRtlObj!.id, "تَحْرِيرُ PDFJutsu بِدُونِ تَغْيِيرِ الخَطِّ");
-    expect(arEdit.shapedWithHarfBuzz).toBe(true);
-    const arDiff = engine.computePageDiff(0, 1.5);
-    expect(arDiff.outsideDiffPercent).toBe(0);
-    expect(arDiff.changedInsideRoiPixels).toBeGreaterThan(20);
-    expect(arDiff.passed).toBe(true);
+      // Render PNG buffer check (ensures valid RGBA raster output remains intact)
+      const png = new PNG({ width: afterBmp.width, height: afterBmp.height });
+      png.data.set(afterBmp.rgba);
+      expect(PNG.sync.write(png).byteLength).toBeGreaterThan(10_000);
+      engine.closeDocument();
+    }
   });
 
   it("detects 08-scanned-image-only.pdf accurately and allows honest overlay text addition", async () => {

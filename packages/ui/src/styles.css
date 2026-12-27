@@ -335,6 +335,16 @@ dialog::backdrop {
   background: rgba(200, 50, 35, 0.08);
 }
 
+.pj-text-hotspot[data-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.pj-text-hotspot[data-disabled="true"]:hover {
+  border-color: rgba(148, 163, 184, 0.55);
+  border-style: dashed;
+  background: rgba(148, 163, 184, 0.08);
+}
+
 @keyframes pj-pop-in {
   from {
     opacity: 0;

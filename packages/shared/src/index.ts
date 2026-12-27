@@ -51,6 +51,37 @@ export type FallbackFontKey =
   | "arabic"
   | "urdu";
 
+export type EditRefusalCode =
+  | "DOCUMENT_READ_ONLY"
+  | "DIGITALLY_SIGNED"
+  | "LEGACY_CMAP_UNREADABLE"
+  | "UNSUPPORTED_SCRIPT"
+  | "FRAGMENTED_LINE"
+  | "MISSING_GLYPHS"
+  | "OVERLAP_DETECTED"
+  | "MARGIN_OVERFLOW"
+  | "OLD_TEXT_REMAINS"
+  | "OUTSIDE_DRIFT_DETECTED"
+  | "RENDER_VERIFICATION_FAILED";
+
+export class EditRefusedError extends Error {
+  readonly code: EditRefusalCode;
+  readonly rolledBack: boolean;
+  readonly missingChars?: string[];
+
+  constructor(
+    code: EditRefusalCode,
+    message: string,
+    opts?: { rolledBack?: boolean; missingChars?: string[] },
+  ) {
+    super(message);
+    this.name = "EditRefusedError";
+    this.code = code;
+    this.rolledBack = Boolean(opts?.rolledBack);
+    this.missingChars = opts?.missingChars;
+  }
+}
+
 export interface EditTextOptions {
   preferredUserFontName?: string;
   preferredFallbackKey?: FallbackFontKey;
@@ -62,6 +93,8 @@ export interface EditTextOptions {
   renderMode?: 0 | 1 | 2;
   rotationDeg?: number;
   horizontalScale?: number;
+  /** Must be explicitly true to allow mutating a digitally signed PDF (breaks signature). */
+  allowSignedEdit?: boolean;
 }
 
 export interface EditableTextObject {
@@ -85,6 +118,10 @@ export interface EditableTextObject {
   rotationDeg?: number;
   horizontalScale?: number;
   isSyntheticItalic?: boolean;
+  /** Phase 1 safety flag: false when editing this object cannot be performed safely yet. */
+  editable?: boolean;
+  disabledCode?: EditRefusalCode;
+  disabledReason?: string;
 }
 
 export interface TextLineGroup {
@@ -138,6 +175,9 @@ export interface DocumentInspection {
   pageCount: number;
   hasDigitalSignature: boolean;
   signatures: SignatureInfo[];
+  /** False when PDF security permissions prohibit modifying contents (modify=none). */
+  canModify?: boolean;
+  modificationRestrictionReason?: string;
   embeddedFonts: Array<{
     name: string;
     family: string;

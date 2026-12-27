@@ -104,7 +104,7 @@ function PixelDiffCaptureDemo() {
     <div className="relative size-full overflow-hidden bg-[#15161B]">
       <img
         src="/media/studio-diff.webp"
-        alt="PDFJutsu built-in Before and After pixel diff showing 0.00% outside edited lines changed"
+        alt="PDFJutsu built-in Before and After visual diff comparing rendered pages before saving"
         width={1280}
         height={800}
         loading="lazy"
@@ -115,18 +115,18 @@ function PixelDiffCaptureDemo() {
 
       <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full bg-[#0A0A0D]/92 px-3.5 py-1.5 font-mono text-xs font-semibold text-jade shadow-lg ring-1 ring-jade/35 backdrop-blur-md">
         <Icon icon={checkCircle2Icon} className="size-3.5" aria-hidden="true" />
-        0.00% outside ROI drift
+        Post-edit render check + rollback
       </span>
     </div>
   );
 }
 
-/** Visual 3: Real Urdu & Arabic RTL HarfBuzz Capture */
+/** Visual 3: Multilingual Roadmap & Safe Refusal Guard */
 function UrduRtlCaptureDemo({ tick }: { tick: number }) {
   const badges = [
-    "HarfBuzz 15.0 WASM · Contextual Joining",
-    "Unicode BiDi UAX #9 · Mixed LTR Digits",
-    "Offline Noto Naskh & Nastaliq Bundled",
+    "Pre-Edit HarfBuzz Glyph Check · Zero Tofu Boxes",
+    "Urdu & Arabic · In Progress (Phases 2–3)",
+    "Unsupported Scripts Refused Safely · File Intact",
   ] as const;
   const cur = badges[tick % badges.length]!;
 
@@ -134,7 +134,7 @@ function UrduRtlCaptureDemo({ tick }: { tick: number }) {
     <div className="relative size-full overflow-hidden bg-[#15161B]">
       <img
         src="/media/studio-rtl.webp"
-        alt="PDFJutsu Studio editing Urdu and Arabic right-to-left PDF text cleanly"
+        alt="PDFJutsu Studio inspecting a multilingual PDF with safe refusal guards active"
         width={1280}
         height={800}
         loading="lazy"
@@ -264,33 +264,33 @@ const FEATURE_ITEMS = [
     title: "5-tier font resolution, never silent",
     text: "Checks embedded glyphs first and shows the exact font status next to every edit.",
     bullets: [
-      "Tier 1 edits directly when embedded glyphs cover your text",
-      "Tier 2 matches local fonts via the browser Local Font Access API",
-      "Tier 4 bundles metric-matched Liberation & Noto so lines never shift",
+      "Tier 1 uses the embedded font directly when all glyphs exist",
+      "Tier 2 checks installed fonts via the browser Local Font Access API",
+      "Tier 4 discloses bundled Liberation fallbacks and blocks missing glyphs",
     ],
     actionLabel: "Cycle font resolution tiers",
   },
   {
-    category: "Pixel-Safe Proof",
-    title: "Built-in Before / After visual diff",
-    text: "Drag across the rendered page to confirm untouched areas stayed pixel-identical.",
+    category: "Safety Rollback",
+    title: "Built-in Before / After visual verification",
+    text: "Renders the edited area after applying and automatically rolls back if text overlaps or overflows.",
     bullets: [
-      "Updates only the specific text object you clicked",
-      "Leaves multi-column memos, tables, and vectors untouched",
-      "Measures exact outside-ROI drift percentage locally",
+      "Checks that old text is gone and no missing-glyph boxes appear",
+      "Rolls back automatically on column collision or margin overflow",
+      "Lets you inspect Before / After visually before exporting",
     ],
     actionLabel: "Run visual diff scan",
   },
   {
-    category: "First-Class RTL",
-    title: "Urdu & Arabic stay connected",
-    text: "HarfBuzz WASM and Unicode BiDi keep cursive script joined and inline digits LTR.",
+    category: "Multilingual Roadmap",
+    title: "Honest script limits — never corrupt a file",
+    text: "Latin editing comes first; Urdu, Arabic, Hindi, and Chinese are disabled until tests prove them.",
     bullets: [
-      "Contextual shaping + mandatory Lam-Alef ligatures",
-      "Full Urdu letters (ٹ پ چ ڈ ڑ ک گ ں ہ ھ ی ے) offline",
-      "Bundled Noto Naskh Arabic & Noto Nastaliq Urdu fonts",
+      "Pre-edit HarfBuzz shaping rejects missing glyphs before writing",
+      "Fragmented multi-object lines are refused until Phase 2 line grouping lands",
+      "Urdu (Naskh/Nastaliq), Arabic, Hindi & Chinese ship only after pixel tests pass",
     ],
-    actionLabel: "Cycle RTL engine callouts",
+    actionLabel: "Cycle safety guard callouts",
   },
   {
     category: "Document Control",

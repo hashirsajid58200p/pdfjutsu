@@ -1,0 +1,48 @@
+{
+  "attempts": [
+    {
+      "case": "1. English subset line (adds 'A' & '9')",
+      "outcome": "APPLIED",
+      "font": "BAAAAA+DejaVuSerif -> Liberation Serif (Tier 4)"
+    },
+    {
+      "case": "2. Urdu sentence (Naskh, 48 objs)",
+      "outcome": "REFUSED / ROLLED BACK",
+      "code": "UNSUPPORTED_SCRIPT",
+      "rolledBack": false,
+      "reason": "Urdu and Arabic editing is currently disabled while multi-object line grouping and HarfBuzz glyph positioning are built (Phases 2–3). No changes were made to your file."
+    },
+    {
+      "case": "3. Hindi line (Devanagari, 35 objs)",
+      "outcome": "REFUSED / ROLLED BACK",
+      "code": "UNSUPPORTED_SCRIPT",
+      "rolledBack": false,
+      "reason": "Hindi (Devanagari) text editing is not supported yet (planned for Phases 3–4). Editing was refused so no missing-glyph boxes corrupt your file."
+    },
+    {
+      "case": "4. Chinese line (Simplified CJK, 26 objs)",
+      "outcome": "REFUSED / ROLLED BACK",
+      "code": "UNSUPPORTED_SCRIPT",
+      "rolledBack": false,
+      "reason": "Chinese / CJK text editing is not supported yet (planned for Phase 4). Editing was refused so no missing-glyph boxes corrupt your file."
+    },
+    {
+      "case": "5. Wrapped paragraph (4 lines, overflow)",
+      "outcome": "REFUSED / ROLLED BACK",
+      "code": "MARGIN_OVERFLOW",
+      "rolledBack": true,
+      "reason": "Edited text overflows the page margin (859 pt > 596 pt page width; automatic paragraph reflow is coming in Phase 2). Edit was rolled back so your file was not damaged."
+    }
+  ],
+  "outsideRoiDiff": {
+    "pageIndex": 0,
+    "width": 1073,
+    "height": 1517,
+    "totalPixels": 1627741,
+    "outsideRoiPixels": 1599661,
+    "changedOutsideRoiPixels": 0,
+    "outsideDiffPercent": 0,
+    "changedInsideRoiPixels": 6354,
+    "passed": true
+  }
+}
