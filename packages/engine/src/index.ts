@@ -19,15 +19,18 @@ export {
   type HarfBuzzShapedGlyph,
   type RtlShapeResult,
 } from "./rtl-shaper.js";
-export { groupTextObjectsIntoLines } from "./text-layout.js";
+export { groupTextObjectsIntoLines, analyzePageLayout } from "./text-layout.js";
 export { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
 export {
   checkScriptSupport,
   detectLegacyOrBrokenCMap,
   evaluateObjectEditability,
+  evaluateLineEditability,
+  evaluateParagraphEditability,
   hasFragmentedInlineSiblings,
   verifyShapedGlyphCoverage,
   verifyPostEditRenderAndLayout,
+  verifyPostEditMultiObjectLayout,
 } from "./edit-safety.js";
 export { EditRefusedError } from "@pdfjutsu/shared";
 export { PdfJutsuWorkerClient } from "./worker-client.js";

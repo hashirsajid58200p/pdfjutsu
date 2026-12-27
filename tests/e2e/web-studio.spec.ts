@@ -155,4 +155,47 @@ test.describe("Phase 4 & 5 — Web App, SEO Pre-Render, Offline Studio & Zero-Up
     await expect(page.getByTestId("inline-text-input")).toHaveCount(0);
     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-1280-dark-urdu-refused.png") });
   });
+
+  test("Phase 2: groups multi-line paragraphs in /app and reflows cleanly via Paragraph toggle", async ({ page }) => {
+    fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(msg.text());
+    });
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto("/app", { waitUntil: "networkidle" });
+
+    // Load bundled Operations Memo (word-business.pdf) which contains 4 multi-line paragraphs + 2-column footer
+    await page.getByTestId("sample-word-business").click();
+    await expect(page.getByTestId("pdf-sheet-stage")).toBeVisible({ timeout: 15_000 });
+
+    // Click the first line of the Executive Summary paragraph
+    const execLine = page.locator('button.pj-text-hotspot[aria-label*="Executive Summary"]');
+    await expect(execLine).toBeVisible();
+    await execLine.click();
+
+    // Switch scope to Paragraph reflow
+    const paraBtn = page.getByTestId("scope-paragraph-btn");
+    await expect(paraBtn).toBeVisible();
+    await paraBtn.click();
+    await expect(page.getByTestId("active-paragraph-outline")).toBeVisible();
+
+    const input = page.getByTestId("inline-text-input");
+    await expect(input).toContainText("ahead of the Q4 compliance window.");
+
+    await input.fill(
+      "Executive Summary: All regional workstation fleets completed migration to offline PDF tools well ahead of the Q4 review deadline.",
+    );
+    await page.getByTestId("apply-edit-btn").click();
+
+    await expect(page.getByTestId("inline-text-editor")).toHaveCount(0);
+    await expect(page.locator('button.pj-text-hotspot[aria-label*="Q4 review deadline"]')).toBeVisible();
+    await page.locator(".pj-canvas-viewport").evaluate((el) => {
+      el.scrollTop = 0;
+    });
+    await page.screenshot({ path: path.join(SCREENSHOTS_DIR, "studio-1280-paragraph-reflow.png") });
+    expect(errors).toEqual([]);
+  });
 });

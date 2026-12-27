@@ -1,0 +1,184 @@
+{
+  "auditSuite": {
+    "beforeLineCount": 14,
+    "urduGroupedLineCount": 1,
+    "hindiGroupedLineCount": 1,
+    "chineseGroupedLineCount": 1,
+    "englishLineEdit": {
+      "removedObjects": 1,
+      "font": "BAAAAA+DejaVuSerif -> Liberation Serif"
+    },
+    "paragraphReflow": {
+      "originalLines": 4,
+      "removedObjects": 4,
+      "writtenLines": [
+        "When a team member revises and expands an existing paragraph inside a",
+        "printed report, PDFJutsu groups all four original lines into one editable",
+        "paragraph and automatically rewraps every word inside the margins",
+        "without touching neighboring blocks."
+      ]
+    },
+    "diff": {
+      "pageIndex": 0,
+      "width": 953,
+      "height": 1349,
+      "totalPixels": 1285597,
+      "outsideRoiPixels": 1208107,
+      "changedOutsideRoiPixels": 0,
+      "outsideDiffPercent": 0,
+      "changedInsideRoiPixels": 19877,
+      "passed": true
+    }
+  },
+  "multiSpanLine": {
+    "originalObjectCount": 5,
+    "removedObjects": 5,
+    "groupedLinesOnPage": 4,
+    "rotatedLinesDetected": [
+      {
+        "text": "APPROVED FOR ARCHIVE",
+        "rotationDeg": 12
+      },
+      {
+        "text": "ROTATED MARGIN LABEL -15 DEG",
+        "rotationDeg": 15
+      }
+    ],
+    "diff": {
+      "pageIndex": 0,
+      "width": 953,
+      "height": 1349,
+      "totalPixels": 1285597,
+      "outsideRoiPixels": 1262089,
+      "changedOutsideRoiPixels": 0,
+      "outsideDiffPercent": 0,
+      "changedInsideRoiPixels": 5959,
+      "passed": true
+    }
+  },
+  "overlayPanels": [
+    {
+      "file": "08-chrome-urdu-nastaliq.pdf",
+      "rawTextObjects": 138,
+      "groupedLines": 3,
+      "lines": [
+        {
+          "id": "line-0-0",
+          "dir": "rtl",
+          "objects": 23,
+          "text": "سرکاری اعلامیہ — محکمہ تعلیم"
+        },
+        {
+          "id": "line-0-1",
+          "dir": "rtl",
+          "objects": 65,
+          "text": "تمام طلبہ اور اساتذہ کو مطلع کیا جاتا ہے کہ سالانہ امتحانات مارچ میں شروع ہوں گے۔"
+        },
+        {
+          "id": "line-0-2",
+          "dir": "rtl",
+          "objects": 50,
+          "text": "داخلہ فارم جمع کرا نے کی آخری تاری خپندرہ فروری مقرر کی گئی ہے۔"
+        }
+      ]
+    },
+    {
+      "file": "19-chrome-hindi-sans.pdf",
+      "rawTextObjects": 95,
+      "groupedLines": 3,
+      "lines": [
+        {
+          "id": "line-0-0",
+          "dir": "ltr",
+          "objects": 16,
+          "text": "प्रशासनिक सूचना — देवनागरी लिपि"
+        },
+        {
+          "id": "line-0-1",
+          "dir": "ltr",
+          "objects": 42,
+          "text": "कृपया ध्यान दें कि सभी आवेदन पत्र ऑनलाइन पोर्टल के माध्यम से स्वीकार किए जाएंएंगेगे।"
+        },
+        {
+          "id": "line-0-2",
+          "dir": "ltr",
+          "objects": 37,
+          "text": "संयुक्त अक्षर जैसे क्षत्रिय, विज्ञान, और प्रदर्शन का सही प्रतिपादन अनिवार्य है।"
+        }
+      ]
+    },
+    {
+      "file": "04-chrome-latin-multicolumn.pdf",
+      "rawTextObjects": 13,
+      "groupedLines": 11,
+      "lines": [
+        {
+          "id": "line-0-0",
+          "dir": "ltr",
+          "objects": 2,
+          "text": "Regional Dispatch — Two-Column Issue"
+        },
+        {
+          "id": "line-0-1",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "North Branch Update"
+        },
+        {
+          "id": "line-0-2",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "South Branch Update"
+        },
+        {
+          "id": "line-0-3",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "North deliveries reached 98.4% on-time arrival across"
+        },
+        {
+          "id": "line-0-4",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "South warehouse expanded sorting capacity by forty"
+        },
+        {
+          "id": "line-0-5",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "twenty-two routes this month."
+        },
+        {
+          "id": "line-0-6",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "percent after rack installation."
+        },
+        {
+          "id": "line-0-7",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "Cold-chain telemetry stayed within target range on"
+        },
+        {
+          "id": "line-0-8",
+          "dir": "ltr",
+          "objects": 2,
+          "text": "Weekend dispatch hours now begin at 06:00 local"
+        },
+        {
+          "id": "line-0-9",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "every truck."
+        },
+        {
+          "id": "line-0-10",
+          "dir": "ltr",
+          "objects": 1,
+          "text": "time."
+        }
+      ]
+    }
+  ]
+}

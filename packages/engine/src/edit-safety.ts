@@ -3,6 +3,8 @@ import {
   type EditableTextObject,
   type PdfRect,
   type RenderedPageBitmap,
+  type TextLineGroup,
+  type TextParagraphGroup,
 } from "@pdfjutsu/shared";
 import { findMissingCharsInFont } from "./font-resolver.js";
 import { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
@@ -233,6 +235,244 @@ export function evaluateObjectEditability(params: {
   }
 
   return { editable: true };
+}
+
+/**
+ * Phase 2 whole-line editability evaluation:
+ * Unlike single-object editText(), editLine() removes ALL objects in `line.objectIds`,
+ * so multi-object / kerning-split Latin lines ARE safely editable at the line level!
+ * Complex scripts (Urdu, Arabic, Hindi, Chinese), read-only docs, unconfirmed signed docs,
+ * and unreliable legacy CMaps remain safely disabled until Phases 3-4.
+ */
+export function evaluateLineEditability(params: {
+  line: TextLineGroup;
+  canModify: boolean;
+  modificationRestrictionReason?: string;
+  hasDigitalSignature: boolean;
+  allowSignedEdit?: boolean;
+}): ObjectEditabilityDecision {
+  const { line, canModify, modificationRestrictionReason, hasDigitalSignature, allowSignedEdit } = params;
+
+  if (!canModify) {
+    return {
+      editable: false,
+      code: "DOCUMENT_READ_ONLY",
+      reason:
+        modificationRestrictionReason ||
+        "This PDF restricts content modification (modify=none). Editing is disabled to respect document permissions.",
+    };
+  }
+  if (hasDigitalSignature && !allowSignedEdit) {
+    return {
+      editable: false,
+      code: "DIGITALLY_SIGNED",
+      reason:
+        "This PDF is digitally signed. Editing text invalidates the cryptographic signature; confirm editing a copy first.",
+    };
+  }
+  if (!line.extractionReliable) {
+    return {
+      editable: false,
+      code: "LEGACY_CMAP_UNREADABLE",
+      reason:
+        line.extractionNote ||
+        "Extracted text for this line is unreliable (legacy or missing Unicode map). Direct editing is currently disabled to protect the file.",
+    };
+  }
+  const scriptCheck = checkScriptSupport(line.text);
+  if (!scriptCheck.supported) {
+    return {
+      editable: false,
+      code: "UNSUPPORTED_SCRIPT",
+      reason: scriptCheck.reason,
+    };
+  }
+  if (NON_LATIN_FONT_HINT_RE.test(`${line.fontName} ${line.fontFamily ?? ""}`)) {
+    return {
+      editable: false,
+      code: "UNSUPPORTED_SCRIPT",
+      reason:
+        "This line uses a non-Latin complex-script font that is not yet supported for safe editing. No changes were made.",
+    };
+  }
+  return { editable: true };
+}
+
+export function evaluateParagraphEditability(params: {
+  paragraph: TextParagraphGroup;
+  lines: TextLineGroup[];
+  canModify: boolean;
+  modificationRestrictionReason?: string;
+  hasDigitalSignature: boolean;
+  allowSignedEdit?: boolean;
+}): ObjectEditabilityDecision {
+  const { paragraph, lines, canModify, modificationRestrictionReason, hasDigitalSignature, allowSignedEdit } = params;
+  const memberLines = lines.filter((l) => paragraph.lineIds.includes(l.id));
+  for (const line of memberLines) {
+    const dec = evaluateLineEditability({
+      line,
+      canModify,
+      modificationRestrictionReason,
+      hasDigitalSignature,
+      allowSignedEdit,
+    });
+    if (!dec.editable) return dec;
+  }
+  return { editable: true };
+}
+
+/**
+ * Post-edit verification for multi-object line & paragraph edits (editLine / editParagraph).
+ * Verifies every original object was replaced, no new overlaps or margin/bottom overflows occurred,
+ * pixels inside the edited union changed with visible ink, and outside pixels stayed untouched.
+ */
+export function verifyPostEditMultiObjectLayout(params: {
+  beforeBmp: RenderedPageBitmap;
+  afterBmp: RenderedPageBitmap;
+  pageWidthPt: number;
+  pageHeightPt: number;
+  previousText: string;
+  newText: string;
+  styleOrMatrixChanged: boolean;
+  removedObjectIds: string[];
+  createdObjectIds: string[];
+  oldBounds: PdfRect;
+  newLineBounds: PdfRect[];
+  beforeObjects: EditableTextObject[];
+  afterObjects: EditableTextObject[];
+}): PostEditVerificationResult {
+  const {
+    beforeBmp,
+    afterBmp,
+    pageWidthPt,
+    pageHeightPt,
+    previousText,
+    newText,
+    styleOrMatrixChanged,
+    removedObjectIds,
+    createdObjectIds,
+    oldBounds,
+    newLineBounds,
+    beforeObjects,
+    afterObjects,
+  } = params;
+
+  const expectedCount = beforeObjects.length - removedObjectIds.length + createdObjectIds.length;
+  if (afterObjects.length !== expectedCount) {
+    return {
+      ok: false,
+      code: "OLD_TEXT_REMAINS",
+      reason:
+        "Post-edit check found unexpected leftover or missing text objects after multi-object replacement. Changes were rolled back.",
+    };
+  }
+
+  const createdSet = new Set(createdObjectIds);
+  const removedSet = new Set(removedObjectIds);
+  const createdObjs = afterObjects.filter((o) => createdSet.has(o.id));
+
+  if (newText.trim().length > 0 && createdObjs.length === 0) {
+    return {
+      ok: false,
+      code: "RENDER_VERIFICATION_FAILED",
+      reason: "Post-edit check could not read back created line objects. Changes were rolled back.",
+    };
+  }
+  for (const cObj of createdObjs) {
+    if (cObj.hasUnicodeMapError || cObj.text.includes("\uFFFD")) {
+      return {
+        ok: false,
+        code: "RENDER_VERIFICATION_FAILED",
+        reason: "Post-edit check detected broken Unicode mapping after writing. Changes were rolled back.",
+      };
+    }
+  }
+
+  const unionNew = newLineBounds.reduce<PdfRect>(
+    (acc, r) => ({
+      left: Math.min(acc.left, r.left),
+      bottom: Math.min(acc.bottom, r.bottom),
+      right: Math.max(acc.right, r.right),
+      top: Math.max(acc.top, r.top),
+    }),
+    { left: Infinity, bottom: Infinity, right: -Infinity, top: -Infinity },
+  );
+
+  // Page margin & bottom-edge check
+  const rightEdgeLimit = Math.max(pageWidthPt - 6, oldBounds.right + 4);
+  if (
+    unionNew.right > rightEdgeLimit ||
+    unionNew.left < Math.min(-2, oldBounds.left - 2) ||
+    unionNew.bottom < 12
+  ) {
+    return {
+      ok: false,
+      code: "MARGIN_OVERFLOW",
+      reason: `Edited text overflows page margins (${Math.round(unionNew.right)} pt right, ${Math.round(unionNew.bottom)} pt bottom). Changes were rolled back so your file was not damaged.`,
+    };
+  }
+
+  // Check collisions between newly created line boxes and ALL remaining untouched page objects
+  const untouchedBefore = beforeObjects.filter((o) => !removedSet.has(o.id));
+  const preExistingOverlapCoords = untouchedBefore.filter((o) => rectsOverlap(oldBounds, o.bounds, 0.5));
+  const remainingOtherAfter = afterObjects.filter((o) => !createdSet.has(o.id));
+
+  for (const nb of newLineBounds) {
+    for (const other of remainingOtherAfter) {
+      if (!rectsOverlap(nb, other.bounds, 0.5)) continue;
+      const wasPreExisting = preExistingOverlapCoords.some(
+        (p) =>
+          Math.abs(p.bounds.left - other.bounds.left) < 1 &&
+          Math.abs(p.bounds.bottom - other.bounds.bottom) < 1,
+      );
+      if (!wasPreExisting) {
+        return {
+          ok: false,
+          code: "OVERLAP_DETECTED",
+          reason: `Edited text would collide with neighboring text ("${other.text.trim().slice(0, 32)}"). Changes were rolled back so your file was not damaged.`,
+        };
+      }
+    }
+  }
+
+  // Pixel verification inside union ROI + outside drift check
+  const roiUnion: PdfRect = {
+    left: Math.min(oldBounds.left, unionNew.left),
+    bottom: Math.min(oldBounds.bottom, unionNew.bottom),
+    right: Math.max(oldBounds.right, unionNew.right),
+    top: Math.max(oldBounds.top, unionNew.top),
+  };
+  const stepDiff = comparePageBitmapsOutsideRoi(beforeBmp, afterBmp, pageHeightPt, [roiUnion], {
+    padPx: 14,
+    maxAllowedOutsidePct: 0.05,
+  });
+
+  if (!stepDiff.passed) {
+    return {
+      ok: false,
+      code: "OUTSIDE_DRIFT_DETECTED",
+      reason: `Post-edit render check detected unexpected changes outside the edited area (${stepDiff.outsideDiffPercent}%). Changes were rolled back.`,
+    };
+  }
+
+  const textChanged = newText.replace(/\s+/g, " ").trim() !== previousText.replace(/\s+/g, " ").trim();
+  if ((textChanged || styleOrMatrixChanged) && stepDiff.changedInsideRoiPixels === 0) {
+    return {
+      ok: false,
+      code: "RENDER_VERIFICATION_FAILED",
+      reason: "Post-edit render check detected zero visual change in the edited region. Changes were rolled back.",
+    };
+  }
+
+  if (newText.trim().length > 0 && countVisibleInkPixelsInRect(afterBmp, pageHeightPt, unionNew) === 0) {
+    return {
+      ok: false,
+      code: "RENDER_VERIFICATION_FAILED",
+      reason: "Post-edit render check found no visible glyphs rendered. Changes were rolled back.",
+    };
+  }
+
+  return { ok: true };
 }
 
 /**

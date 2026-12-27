@@ -65,6 +65,8 @@ import type {
   PixelDiffReport,
   RenderedPageBitmap,
   StorageAdapter,
+  TextLineGroup,
+  TextParagraphGroup,
   TextSearchMatch,
 } from "@pdfjutsu/shared";
 import { BeforeAfterDiff } from "./BeforeAfterDiff.js";
@@ -316,7 +318,11 @@ function downloadBlob(bytes: Uint8Array, fileName: string): void {
 }
 
 interface InlineTextEditorProps {
+  selectedLine: TextLineGroup;
   selectedObj: EditableTextObject;
+  paragraph: TextParagraphGroup | null;
+  editScope: "line" | "paragraph";
+  onEditScopeChange: (scope: "line" | "paragraph") => void;
   pageIndex: number;
   pageHeightPt: number;
   displayWidth: number;
@@ -327,7 +333,7 @@ interface InlineTextEditorProps {
   onSelectUserFont: (name: string) => void;
   onUploadFontClick: () => void;
   onPreviewFont: (
-    objectId: string,
+    lineId: string,
     draftText: string,
     opts?: {
       preferredUserFontName?: string;
@@ -341,12 +347,17 @@ interface InlineTextEditorProps {
   onDelete: () => void;
   onCancel: () => void;
   onApply: (newText: string, opts?: EditTextOptions) => void;
+  onApplyParagraph: (newText: string, opts?: EditTextOptions) => void;
   onDragDelta?: (dxPx: number, dyPx: number) => void;
   onDragEnd?: (dxPx: number, dyPx: number) => void;
 }
 
 const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
+  selectedLine,
   selectedObj,
+  paragraph,
+  editScope,
+  onEditScopeChange,
   pageIndex,
   pageHeightPt,
   displayWidth,
@@ -362,6 +373,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
   onDelete,
   onCancel,
   onApply,
+  onApplyParagraph,
   onDragDelta,
   onDragEnd,
 }) => {
@@ -375,7 +387,10 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
     Math.max(75, Math.min(130, Math.round((o.horizontalScale ?? 1) * 100)));
   const computeOrigAngle = (o: EditableTextObject) => Math.round(o.rotationDeg ?? 0);
 
-  const [draftText, setDraftText] = useState(selectedObj.text);
+  const activeSourceText = editScope === "paragraph" && paragraph ? paragraph.text : selectedLine.text;
+  const activeBounds = editScope === "paragraph" && paragraph ? paragraph.bounds : selectedLine.bounds;
+
+  const [draftText, setDraftText] = useState(activeSourceText);
   const [fontChoice, setFontChoice] = useState(() => (selectedUserFont ? `user:${selectedUserFont}` : ""));
   const [draftSize, setDraftSize] = useState(() =>
     Number(Math.max(4, Math.min(144, selectedObj.fontSize || 12)).toFixed(1)),
@@ -392,7 +407,10 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
-    setDraftText(selectedObj.text);
+    setDraftText(editScope === "paragraph" && paragraph ? paragraph.text : selectedLine.text);
+  }, [selectedLine.id, editScope, paragraph?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
     setFontChoice(selectedUserFont ? `user:${selectedUserFont}` : "");
     setDraftSize(Number(Math.max(4, Math.min(144, selectedObj.fontSize || 12)).toFixed(1)));
     setDraftColor(pdfColorToHex(selectedObj.fillColor));
@@ -403,7 +421,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
     setDraftScalePct(computeOrigScalePct(selectedObj));
     setDraftAngle(computeOrigAngle(selectedObj));
     setLiveReport(null);
-  }, [selectedObj]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedLine.id, selectedObj]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Auto-select newly uploaded custom font immediately while editor stays open
   useEffect(() => {
@@ -412,18 +430,18 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
     }
   }, [selectedUserFont]);
 
-  // Dynamic spacious editor width scaled to the clicked text box
-  const boxWidthPx = (selectedObj.bounds.right - selectedObj.bounds.left) * scale;
+  // Dynamic spacious editor width scaled to the clicked line/paragraph box
+  const boxWidthPx = (activeBounds.right - activeBounds.left) * scale;
   const editorWidth = Math.max(460, Math.min(620, Math.round(boxWidthPx + 48)));
 
-  // Auto-resize textarea height between 72px and 200px so long lines wrap cleanly
+  // Auto-resize textarea height between 72px and 200px so long lines/paragraphs wrap cleanly
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
     el.style.height = "auto";
     const nextH = Math.max(72, Math.min(200, el.scrollHeight + 2));
     el.style.height = `${nextH}px`;
-  }, [draftText, editorWidth, selectedObj.id]);
+  }, [draftText, editorWidth, selectedLine.id, editScope]);
 
   // Debounced live glyph coverage & font match preview
   useEffect(() => {
@@ -438,7 +456,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
       const preferredFallbackKey = fontChoice.startsWith("fallback:")
         ? (fontChoice.slice(9) as FallbackFontKey)
         : undefined;
-      void onPreviewFont(selectedObj.id, cleaned, {
+      void onPreviewFont(selectedLine.id, cleaned, {
         preferredUserFontName,
         preferredFallbackKey,
         bold: draftBold,
@@ -451,7 +469,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [draftText, selectedObj.id, pageIndex, fontChoice, draftBold, draftItalic, onPreviewFont]);
+  }, [draftText, selectedLine.id, pageIndex, fontChoice, draftBold, draftItalic, onPreviewFont]);
 
   const activeDraftIsRtl = containsRtl(draftText);
 
@@ -465,7 +483,7 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
   const origAngle = computeOrigAngle(selectedObj);
 
   const handleReset = () => {
-    setDraftText(selectedObj.text);
+    setDraftText(activeSourceText);
     setFontChoice("");
     onSelectUserFont("");
     setDraftSize(Math.max(4, Math.min(144, origSize)));
@@ -508,19 +526,23 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
     if (draftAngle !== origAngle) {
       opts.rotationDeg = draftAngle;
     }
-    onApply(cleanedText, Object.keys(opts).length > 0 ? opts : undefined);
+    if (editScope === "paragraph" && paragraph) {
+      onApplyParagraph(cleanedText, Object.keys(opts).length > 0 ? opts : undefined);
+    } else {
+      onApply(cleanedText, Object.keys(opts).length > 0 ? opts : undefined);
+    }
   };
 
   // Smart positioning: clamp comfortably inside viewport & flip above text box near bottom
   const clampedWidth = Math.min(editorWidth, Math.max(296, displayWidth - 16));
-  const belowTop = (pageHeightPt - selectedObj.bounds.bottom) * scale + 8;
-  const approxHeight = 288;
+  const belowTop = (pageHeightPt - activeBounds.bottom) * scale + 8;
+  const approxHeight = 304;
   const shouldFlipAbove =
-    belowTop + approxHeight > displayHeight && (pageHeightPt - selectedObj.bounds.top) * scale > approxHeight;
+    belowTop + approxHeight > displayHeight && (pageHeightPt - activeBounds.top) * scale > approxHeight;
   const topPx = shouldFlipAbove
-    ? Math.max(8, (pageHeightPt - selectedObj.bounds.top) * scale - approxHeight - 8)
+    ? Math.max(8, (pageHeightPt - activeBounds.top) * scale - approxHeight - 8)
     : Math.max(8, Math.min(Math.max(8, displayHeight - 240), belowTop));
-  const leftPx = Math.max(8, Math.min(Math.max(8, displayWidth - clampedWidth - 8), selectedObj.bounds.left * scale));
+  const leftPx = Math.max(8, Math.min(Math.max(8, displayWidth - clampedWidth - 8), activeBounds.left * scale));
 
   return (
     <div
@@ -529,9 +551,9 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
       style={{ left: leftPx, top: topPx, width: editorWidth }}
       onClick={(e) => e.stopPropagation()}
     >
-      {/* Header: Drag handle, coordinates, case transforms, reset & char count */}
+      {/* Header: Drag handle, scope toggle, coordinates, case transforms, reset & char count */}
       <div className="pj-inline-header">
-        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+        <div style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0, flexWrap: "wrap" }}>
           <button
             type="button"
             className="pj-mini-btn"
@@ -561,8 +583,34 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
             <Move size={11} aria-hidden="true" />
             <span>Move</span>
           </button>
+          {paragraph && paragraph.lineIds.length > 1 && (
+            <div className="pj-scope-toggle" role="group" aria-label="Edit scope">
+              <button
+                type="button"
+                className="pj-scope-btn"
+                data-testid="scope-line-btn"
+                aria-pressed={editScope === "line"}
+                onClick={() => onEditScopeChange("line")}
+              >
+                Line
+              </button>
+              <button
+                type="button"
+                className="pj-scope-btn"
+                data-testid="scope-paragraph-btn"
+                aria-pressed={editScope === "paragraph"}
+                onClick={() => onEditScopeChange("paragraph")}
+                title="Edit and rewrap all lines in this paragraph"
+              >
+                Paragraph ({paragraph.lineIds.length} lines · reflow)
+              </button>
+            </div>
+          )}
           <span className="pj-mono pj-inline-coords">
-            {Math.round(selectedObj.bounds.left)}, {Math.round(selectedObj.bounds.bottom)} pt
+            {Math.round(activeBounds.left)}, {Math.round(activeBounds.bottom)} pt
+            {selectedLine.objectIds.length > 1 && editScope === "line"
+              ? ` · ${selectedLine.objectIds.length} spans`
+              : ""}
           </span>
         </div>
 
@@ -609,12 +657,23 @@ const InlineTextEditor: React.FC<InlineTextEditorProps> = React.memo(({
         </div>
       </div>
 
+      {/* Unreliable Extraction Prompt */}
+      {!selectedLine.extractionReliable && (
+        <div className="pj-inline-unreliable" role="note" data-testid="unreliable-extraction-note">
+          <AlertTriangle size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
+          <span>
+            {selectedLine.extractionNote ||
+              "Text extraction is unreliable on this line. View the original line above and type your replacement."}
+          </span>
+        </div>
+      )}
+
       {/* Spacious Resizable Multi-Line Textarea */}
       <textarea
         ref={textareaRef}
         autoFocus
-        rows={3}
-        dir={activeDraftIsRtl || selectedObj.isRtl ? "rtl" : "ltr"}
+        rows={editScope === "paragraph" ? 4 : 3}
+        dir={activeDraftIsRtl || selectedLine.isRtl ? "rtl" : "ltr"}
         className="pj-inline-textarea"
         data-testid="inline-text-input"
         value={draftText}
@@ -1002,10 +1061,35 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const [scale, setScale] = useState(1.25);
 
   const [toolMode, setToolMode] = useState<"edit" | "add-text">("edit");
-  const [selectedObj, setSelectedObj] = useState<EditableTextObject | null>(null);
+  const [selectedLine, setSelectedLine] = useState<TextLineGroup | null>(null);
+  const [editScope, setEditScope] = useState<"line" | "paragraph">("line");
   const [selectedNonText, setSelectedNonText] = useState<EditablePageObject | null>(null);
   const [dragOffset, setDragOffset] = useState<{ x: number; y: number } | null>(null);
   const nonTextDragStartRef = useRef<{ x: number; y: number } | null>(null);
+
+  const selectedObj = useMemo<EditableTextObject | null>(() => {
+    if (!selectedLine || !pageInfo) return null;
+    const objSet = new Set(selectedLine.objectIds);
+    const matching = pageInfo.textObjects.filter((o) => objSet.has(o.id));
+    if (matching.length === 0) return null;
+    return (
+      [...matching].sort((a, b) => {
+        const aHas = a.fontName && a.fontName !== "Unknown" ? 1 : 0;
+        const bHas = b.fontName && b.fontName !== "Unknown" ? 1 : 0;
+        if (bHas !== aHas) return bHas - aHas;
+        return b.text.trim().length - a.text.trim().length;
+      })[0] ?? null
+    );
+  }, [selectedLine, pageInfo]);
+
+  const selectedParagraph = useMemo<TextParagraphGroup | null>(() => {
+    if (!selectedLine || !pageInfo) return null;
+    const para = pageInfo.paragraphs.find((p) => p.id === selectedLine.paragraphId) ?? null;
+    if (!para || para.lineIds.length <= 1) return null;
+    const canEditPara =
+      para.editable !== false || (allowSignedEdit && para.disabledCode === "DIGITALLY_SIGNED");
+    return canEditPara ? para : null;
+  }, [selectedLine, pageInfo, allowSignedEdit]);
 
   const [lastFontReport, setLastFontReport] = useState<FontMatchReport | null>(null);
   const [lastEditedFontSize, setLastEditedFontSize] = useState<number>(12);
@@ -1238,7 +1322,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       setErrorMsg(null);
       setAllowSignedEdit(false);
       setBusyLabel(`Opening ${fileName}...`);
-      setSelectedObj(null);
+      setSelectedLine(null);
+      setEditScope("line");
       setSelectedNonText(null);
       setDragOffset(null);
       setLastFontReport(null);
@@ -1298,7 +1383,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     setDocPath(undefined);
     setPageInfo(null);
     setBitmap(null);
-    setSelectedObj(null);
+    setSelectedLine(null);
+    setEditScope("line");
     setSelectedNonText(null);
     setDragOffset(null);
     setLastFontReport(null);
@@ -1329,7 +1415,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
 
   const handlePreviewFont = useCallback(
     async (
-      objectId: string,
+      lineId: string,
       draftText: string,
       opts?: {
         preferredUserFontName?: string;
@@ -1341,7 +1427,7 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       const engine = engineRef.current;
       if (!engine) return null;
       try {
-        return await engine.previewFontMatch(pageIndex, objectId, draftText, opts);
+        return await engine.previewLineFontMatch(pageIndex, lineId, draftText, opts);
       } catch {
         return null;
       }
@@ -1352,23 +1438,25 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const handleApplyEdit = useCallback(
     async (nextText: string, opts?: EditTextOptions) => {
       const engine = engineRef.current;
-      if (!engine || !selectedObj || !docInfo) return;
-      if (nextText === selectedObj.text && !opts) {
-        setSelectedObj(null);
+      if (!engine || !selectedLine || !docInfo) return;
+      if (nextText === selectedLine.text && !opts) {
+        setSelectedLine(null);
+        setEditScope("line");
         return;
       }
-      setBusyLabel("Applying in-place edit...");
+      setBusyLabel("Applying line edit...");
       setErrorMsg(null);
       try {
         const renderScale = getBackingScale(scale);
-        const res = await engine.editText(pageIndex, selectedObj.id, nextText, {
+        const res = await engine.editLine(pageIndex, selectedLine.id, nextText, {
           ...opts,
           baselineScale: renderScale,
           allowSignedEdit,
         });
         setLastFontReport(res.fontReport);
-        setLastEditedFontSize(res.fontSize ?? selectedObj.fontSize);
-        setSelectedObj(null);
+        setLastEditedFontSize(res.fontSize ?? selectedLine.fontSize);
+        setSelectedLine(null);
+        setEditScope("line");
         setDragOffset(null);
         setHasUnsavedChanges(true);
         setDocVersion((v) => v + 1);
@@ -1376,8 +1464,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
         notify(
           res.fontReport.tier === 1
-            ? `Updated · ${res.fontReport.originalNormalizedFamily || res.fontReport.originalFontName}`
-            : `Updated · ${res.fontReport.resolvedFontName}`,
+            ? `Updated line · ${res.fontReport.originalNormalizedFamily || res.fontReport.originalFontName}`
+            : `Updated line · ${res.fontReport.resolvedFontName}`,
         );
       } catch (err) {
         setErrorMsg(err instanceof Error ? err.message : "Edit refused to protect your PDF.");
@@ -1386,7 +1474,51 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         setBusyLabel(null);
       }
     },
-    [allowSignedEdit, docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
+    [allowSignedEdit, docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedLine],
+  );
+
+  const handleApplyParagraph = useCallback(
+    async (nextText: string, opts?: EditTextOptions) => {
+      const engine = engineRef.current;
+      if (!engine || !selectedParagraph || !docInfo) return;
+      if (nextText === selectedParagraph.text && !opts) {
+        setSelectedLine(null);
+        setEditScope("line");
+        return;
+      }
+      setBusyLabel("Rewrapping paragraph...");
+      setErrorMsg(null);
+      try {
+        const renderScale = getBackingScale(scale);
+        const res = await engine.editParagraph(pageIndex, selectedParagraph.id, nextText, {
+          ...opts,
+          baselineScale: renderScale,
+          allowSignedEdit,
+        });
+        setLastFontReport(res.fontReport);
+        setLastEditedFontSize(res.fontSize ?? selectedParagraph.fontSize);
+        setSelectedLine(null);
+        setEditScope("line");
+        setDragOffset(null);
+        setHasUnsavedChanges(true);
+        setDocVersion((v) => v + 1);
+        refreshPageView(pageIndex, scale);
+        scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
+        notify(
+          `Rewrapped paragraph (${res.writtenLines.length} line${res.writtenLines.length === 1 ? "" : "s"}) · ${
+            res.fontReport.tier === 1
+              ? res.fontReport.originalNormalizedFamily || res.fontReport.originalFontName
+              : res.fontReport.resolvedFontName
+          }`,
+        );
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Paragraph edit refused to protect your PDF.");
+        refreshPageView(pageIndex, scale);
+      } finally {
+        setBusyLabel(null);
+      }
+    },
+    [allowSignedEdit, docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedParagraph],
   );
 
   const handleDuplicateSelectedText = useCallback(async () => {
@@ -1398,11 +1530,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       const dyPt = -Math.max(14, selectedObj.fontSize * 1.35);
       const res = await engine.duplicateTextObject(pageIndex, selectedObj.id, 0, dyPt);
       const updated = refreshPageView(pageIndex, scale);
-      const created =
-        updated?.textObjects.find((o) => o.id === res.objectId) ??
-        updated?.textObjects[updated.textObjects.length - 1] ??
+      const createdLine =
+        updated?.lines.find((l) => l.objectIds.includes(res.objectId)) ??
+        updated?.lines[updated.lines.length - 1] ??
         null;
-      setSelectedObj(created);
+      setSelectedLine(createdLine);
+      setEditScope("line");
       setDragOffset(null);
       setLastFontReport(res.fontReport);
       setHasUnsavedChanges(true);
@@ -1419,12 +1552,22 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
   const handleNudgeSelectedText = useCallback(
     (dxPt: number, dyPt: number) => {
       const engine = engineRef.current;
-      if (!engine || !selectedObj || !docInfo) return;
+      if (!engine || !selectedLine || !pageInfo || !docInfo) return;
       try {
-        engine.moveObject(pageIndex, selectedObj.objectIndex, dxPt, dyPt);
+        const objSet = new Set(selectedLine.objectIds);
+        const targets = pageInfo.textObjects.filter((o) => objSet.has(o.id));
+        for (const t of targets) {
+          engine.moveObject(pageIndex, t.objectIndex, dxPt, dyPt);
+        }
+        const primaryIndex = targets[0]?.objectIndex;
         const updated = refreshPageView(pageIndex, scale);
-        const nextObj = updated?.textObjects.find((o) => o.objectIndex === selectedObj.objectIndex) ?? null;
-        setSelectedObj(nextObj);
+        const nextLine =
+          primaryIndex !== undefined
+            ? updated?.lines.find((l) =>
+                l.objectIds.includes(`p${pageIndex}-o${primaryIndex}`),
+              ) ?? null
+            : null;
+        setSelectedLine(nextLine);
         setHasUnsavedChanges(true);
         setDocVersion((v) => v + 1);
         scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
@@ -1432,25 +1575,32 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
         setErrorMsg(err instanceof Error ? err.message : "Could not move text.");
       }
     },
-    [docInfo, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj],
+    [docInfo, pageIndex, pageInfo, refreshPageView, scale, scheduleLocalDraft, selectedLine],
   );
 
   const handleDeleteSelectedText = useCallback(() => {
     const engine = engineRef.current;
-    if (!engine || !selectedObj || !docInfo) return;
+    if (!engine || !selectedLine || !pageInfo || !docInfo) return;
     try {
-      engine.deleteObject(pageIndex, selectedObj.objectIndex);
-      setSelectedObj(null);
+      const objSet = new Set(selectedLine.objectIds);
+      const targets = pageInfo.textObjects
+        .filter((o) => objSet.has(o.id))
+        .sort((a, b) => b.objectIndex - a.objectIndex);
+      for (const t of targets) {
+        engine.deleteObject(pageIndex, t.objectIndex);
+      }
+      setSelectedLine(null);
+      setEditScope("line");
       setDragOffset(null);
       setHasUnsavedChanges(true);
       setDocVersion((v) => v + 1);
       refreshPageView(pageIndex, scale);
       scheduleLocalDraft(docInfo.fileName, docInfo.pageCount, docInfo.byteLength);
-      notify("Deleted text object (Cmd/Ctrl+Z to undo)");
+      notify("Deleted text line (Cmd/Ctrl+Z to undo)");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not delete text.");
     }
-  }, [docInfo, notify, pageIndex, refreshPageView, scale, scheduleLocalDraft, selectedObj]);
+  }, [docInfo, notify, pageIndex, pageInfo, refreshPageView, scale, scheduleLocalDraft, selectedLine]);
 
   const handleAddTextAtPoint = useCallback(
     async (xPt: number, yPt: number, defaultText = "New text") => {
@@ -1460,11 +1610,14 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       try {
         const res = await engine.addOverlayText(pageIndex, defaultText, xPt, yPt, 13);
         const updated = refreshPageView(pageIndex, scale);
-        const created = updated?.textObjects.find((o) => o.id === res.objectId) ??
-          updated?.textObjects[updated.textObjects.length - 1] ?? null;
+        const createdLine =
+          updated?.lines.find((l) => l.objectIds.includes(res.objectId)) ??
+          updated?.lines[updated.lines.length - 1] ??
+          null;
         setToolMode("edit");
         setSelectedNonText(null);
-        setSelectedObj(created);
+        setSelectedLine(createdLine);
+        setEditScope("line");
         setLastFontReport(res.fontReport);
         setLastEditedFontSize(res.fontSize ?? 13);
         setHasUnsavedChanges(true);
@@ -1532,7 +1685,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     setDocInfo(summary);
     const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
     setPageIndex(nextIdx);
-    setSelectedObj(null);
+    setSelectedLine(null);
+    setEditScope("line");
     setSelectedNonText(null);
     setDragOffset(null);
     setDocVersion((v) => v + 1);
@@ -1547,7 +1701,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
     setDocInfo(summary);
     const nextIdx = Math.min(pageIndex, summary.pageCount - 1);
     setPageIndex(nextIdx);
-    setSelectedObj(null);
+    setSelectedLine(null);
+    setEditScope("line");
     setSelectedNonText(null);
     setDragOffset(null);
     setDocVersion((v) => v + 1);
@@ -1670,7 +1825,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
       }
       const clamped = Math.max(0, Math.min(docInfo.pageCount - 1, target));
       setPageIndex(clamped);
-      setSelectedObj(null);
+      setSelectedLine(null);
+      setEditScope("line");
       setSelectedNonText(null);
       setDragOffset(null);
       refreshPageView(clamped, scale, true);
@@ -2006,7 +2162,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   className="pj-tool-btn"
                   aria-pressed={toolMode === "add-text"}
                   onClick={() => {
-                    setSelectedObj(null);
+                    setSelectedLine(null);
+                    setEditScope("line");
                     setSelectedNonText(null);
                     setToolMode("add-text");
                     notify("Click anywhere on the page to place new text");
@@ -2491,8 +2648,9 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       void handleAddTextAtPoint(xPt, yPt, "New text");
                       return;
                     }
-                    if (selectedObj || selectedNonText) {
-                      setSelectedObj(null);
+                    if (selectedLine || selectedNonText) {
+                      setSelectedLine(null);
+                      setEditScope("line");
                       setSelectedNonText(null);
                       setDragOffset(null);
                     }
@@ -2505,39 +2663,66 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                     onBackendDetected={setRenderBackend}
                   />
 
-                  {/* Interactive In-Place Text Object Overlays */}
+                  {/* Paragraph Outline Highlight when Paragraph Reflow scope is active */}
+                  {toolMode === "edit" && editScope === "paragraph" && selectedParagraph && (
+                    <div
+                      className="pj-paragraph-outline"
+                      data-testid="active-paragraph-outline"
+                      style={{
+                        left: selectedParagraph.bounds.left * scale - 4,
+                        top: (pageInfo.heightPt - selectedParagraph.bounds.top) * scale - 4,
+                        width: Math.max(24, (selectedParagraph.bounds.right - selectedParagraph.bounds.left) * scale) + 8,
+                        height: Math.max(18, (selectedParagraph.bounds.top - selectedParagraph.bounds.bottom) * scale) + 8,
+                      }}
+                    />
+                  )}
+
+                  {/* Interactive In-Place Whole-Line Overlays (Phase 2) */}
                   {toolMode === "edit" &&
-                    pageInfo.textObjects.map((obj) => {
-                      const left = obj.bounds.left * scale;
-                      const top = (pageInfo.heightPt - obj.bounds.top) * scale;
-                      const width = Math.max(24, (obj.bounds.right - obj.bounds.left) * scale);
-                      const height = Math.max(16, (obj.bounds.top - obj.bounds.bottom) * scale);
-                      const isSelected = selectedObj?.id === obj.id;
+                    pageInfo.lines.map((line) => {
+                      const left = line.bounds.left * scale;
+                      const top = (pageInfo.heightPt - line.bounds.top) * scale;
+                      const width = Math.max(24, (line.bounds.right - line.bounds.left) * scale);
+                      const height = Math.max(16, (line.bounds.top - line.bounds.bottom) * scale);
+                      const isSelected = selectedLine?.id === line.id;
+                      const isInSelectedPara =
+                        editScope === "paragraph" &&
+                        selectedParagraph !== null &&
+                        selectedParagraph.lineIds.includes(line.id);
                       const isSearchHit =
                         searchOpen &&
-                        searchMatches.some((m) => m.pageIndex === pageIndex && m.objectId === obj.id);
+                        searchMatches.some(
+                          (m) => m.pageIndex === pageIndex && line.objectIds.includes(m.objectId),
+                        );
                       const isActiveSearch =
                         searchOpen &&
                         activeSearchMatch?.pageIndex === pageIndex &&
-                        activeSearchMatch?.objectId === obj.id;
+                        line.objectIds.includes(activeSearchMatch.objectId);
                       const isDisabled =
-                        obj.editable === false &&
-                        !(allowSignedEdit && obj.disabledCode === "DIGITALLY_SIGNED");
+                        line.editable === false &&
+                        !(allowSignedEdit && line.disabledCode === "DIGITALLY_SIGNED");
                       return (
                         <button
-                          key={obj.id}
+                          key={line.id}
                           type="button"
                           className="pj-text-hotspot"
-                          data-selected={isSelected ? "true" : "false"}
+                          data-selected={isSelected || isInSelectedPara ? "true" : "false"}
                           data-disabled={isDisabled ? "true" : "false"}
                           data-search-match={isSearchHit ? "true" : "false"}
                           data-search-active={isActiveSearch ? "true" : "false"}
-                          data-testid={`text-obj-${obj.objectIndex}`}
-                          aria-label={isDisabled ? `Editing disabled: ${obj.text}` : `Edit text: ${obj.text}`}
+                          data-object-count={line.objectIds.length}
+                          data-testid={`text-line-${line.id}`}
+                          aria-label={
+                            isDisabled
+                              ? `Editing disabled: ${line.text}`
+                              : `Edit line: ${line.text}`
+                          }
                           title={
                             isDisabled
-                              ? obj.disabledReason || "Editing this text object is not supported yet."
-                              : `${obj.fontFamily} · ${obj.fontSize.toFixed(1)}pt — Click to edit in place`
+                              ? line.disabledReason || "Editing this line is not supported yet."
+                              : `${line.fontFamily || line.fontName} · ${line.fontSize.toFixed(1)}pt${
+                                  line.objectIds.length > 1 ? ` · ${line.objectIds.length} spans grouped` : ""
+                                } — Click to edit whole line`
                           }
                           style={{
                             left: left - 2,
@@ -2545,22 +2730,27 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             width: width + 4,
                             height: height + 4,
                             cursor: isDisabled ? "not-allowed" : undefined,
-                            transform: isSelected && dragOffset ? `translate(${dragOffset.x}px, ${dragOffset.y}px)` : undefined,
+                            transform:
+                              isSelected && dragOffset
+                                ? `translate(${dragOffset.x}px, ${dragOffset.y}px)`
+                                : undefined,
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
                             setSelectedNonText(null);
                             setDragOffset(null);
                             if (isDisabled) {
-                              setSelectedObj(null);
+                              setSelectedLine(null);
+                              setEditScope("line");
                               setErrorMsg(
-                                obj.disabledReason ||
-                                  "Editing this text object is not yet supported. No changes were made to your file.",
+                                line.disabledReason ||
+                                  "Editing this line is not yet supported. No changes were made to your file.",
                               );
                               return;
                             }
                             setErrorMsg(null);
-                            setSelectedObj(obj);
+                            setSelectedLine(line);
+                            setEditScope("line");
                           }}
                         />
                       );
@@ -2613,9 +2803,13 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   )}
 
                   {/* Contextual In-Place Editor Popover */}
-                  {selectedObj && (
+                  {selectedLine && selectedObj && (
                     <InlineTextEditor
+                      selectedLine={selectedLine}
                       selectedObj={selectedObj}
+                      paragraph={selectedParagraph}
+                      editScope={editScope}
+                      onEditScopeChange={setEditScope}
                       pageIndex={pageIndex}
                       pageHeightPt={pageInfo.heightPt}
                       displayWidth={displayWidth}
@@ -2630,10 +2824,12 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                       onDuplicate={() => void handleDuplicateSelectedText()}
                       onDelete={handleDeleteSelectedText}
                       onCancel={() => {
-                        setSelectedObj(null);
+                        setSelectedLine(null);
+                        setEditScope("line");
                         setDragOffset(null);
                       }}
                       onApply={(nextText, opts) => void handleApplyEdit(nextText, opts)}
+                      onApplyParagraph={(nextText, opts) => void handleApplyParagraph(nextText, opts)}
                       onDragDelta={(dx, dy) => setDragOffset({ x: dx, y: dy })}
                       onDragEnd={(dx, dy) => {
                         setDragOffset(null);
@@ -2741,7 +2937,10 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                   </div>
 
                   <span className="pj-mono pj-hide-mobile" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                    {pageInfo.textObjectCount} editable runs
+                    {pageInfo.lines.length} lines
+                    {pageInfo.paragraphs.some((p) => p.lineIds.length > 1)
+                      ? ` · ${pageInfo.paragraphs.filter((p) => p.lineIds.length > 1).length} paragraphs`
+                      : ""}
                   </span>
                 </div>
               )}
@@ -2847,7 +3046,8 @@ export const StudioWorkspace: React.FC<StudioWorkspaceProps> = ({
                             className="pj-btn pj-btn-ghost"
                             style={{ padding: "0 4px", minHeight: 24, fontSize: "0.74rem" }}
                             onClick={() => {
-                              setSelectedObj(null);
+                              setSelectedLine(null);
+                              setEditScope("line");
                               setDragOffset(null);
                               setSelectedNonText(active ? null : item);
                             }}

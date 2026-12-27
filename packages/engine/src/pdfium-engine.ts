@@ -3,6 +3,8 @@ import { PDFDocument } from "pdf-lib";
 import {
   EditRefusedError,
   type DocumentInspection,
+  type EditLineResult,
+  type EditParagraphResult,
   type EditTextOptions,
   type EditTextResult,
   type EditablePageObject,
@@ -26,13 +28,16 @@ import {
 import { HonestFontResolver, extractSupportedCodePoints } from "./font-resolver.js";
 import {
   checkScriptSupport,
+  evaluateLineEditability,
   evaluateObjectEditability,
+  evaluateParagraphEditability,
+  verifyPostEditMultiObjectLayout,
   verifyPostEditRenderAndLayout,
   verifyShapedGlyphCoverage,
 } from "./edit-safety.js";
 import { comparePageBitmapsOutsideRoi } from "./pixel-diff.js";
-import { containsRtl, containsUrdu, shapeRtlText } from "./rtl-shaper.js";
-import { groupTextObjectsIntoLines } from "./text-layout.js";
+import { containsRtl, containsUrdu, shapeRtlText, shapeWithHarfBuzz } from "./rtl-shaper.js";
+import { analyzePageLayout } from "./text-layout.js";
 
 const FPDF_PAGEOBJ_TEXT = 1;
 const FPDF_PAGEOBJ_PATH = 2;
@@ -778,6 +783,7 @@ export class PdfJutsuEngine {
       const objCount = m.FPDFPage_CountObjects(page);
       const textObjects: EditableTextObject[] = [];
       const nonTextObjects: EditablePageObject[] = [];
+      const spaceObjects: Array<{ objectIndex: number; bounds: PdfRect; baselineY: number }> = [];
       const fontMetaCache = new Map<
         number,
         { fontName: string; fontFamily: string; fontWeight: number; isEmbedded: boolean; isItalic: boolean; isSubset: boolean }
@@ -790,7 +796,18 @@ export class PdfJutsuEngine {
         const type = m.FPDFPageObj_GetType(obj);
         if (type === FPDF_PAGEOBJ_TEXT) {
           const text = this.getTextObjString(obj, textPage);
-          if (!text.trim()) continue;
+          if (!text.trim()) {
+            if (text.length > 0) {
+              const sBounds = this.getObjBounds(obj);
+              const sMatrix = this.getObjMatrix(obj);
+              spaceObjects.push({
+                objectIndex: i,
+                bounds: sBounds,
+                baselineY: Number.isFinite(sMatrix.f) ? sMatrix.f : sBounds.bottom,
+              });
+            }
+            continue;
+          }
           const font = m.FPDFTextObj_GetFont(obj);
           let meta = font ? fontMetaCache.get(font) : undefined;
           if (!meta) {
@@ -887,7 +904,38 @@ export class PdfJutsuEngine {
         obj.disabledCode = decision.code;
         obj.disabledReason = decision.reason;
       }
-      const lines = groupTextObjectsIntoLines(pageIndex, textObjects);
+
+      const { lines, paragraphs } = analyzePageLayout(pageIndex, textObjects, {
+        nonTextObjects,
+        spaceObjects,
+        pageCmapErrorCount: cmapErrorCount,
+        pageWidthPt: widthPt,
+      });
+
+      for (const line of lines) {
+        const lineDecision = evaluateLineEditability({
+          line,
+          canModify: activeDoc.canModify,
+          modificationRestrictionReason: activeDoc.modificationRestrictionReason,
+          hasDigitalSignature: activeDoc.hasDigitalSignature,
+        });
+        line.editable = lineDecision.editable;
+        line.disabledCode = lineDecision.code;
+        line.disabledReason = lineDecision.reason;
+      }
+
+      for (const para of paragraphs) {
+        const paraDecision = evaluateParagraphEditability({
+          paragraph: para,
+          lines,
+          canModify: activeDoc.canModify,
+          modificationRestrictionReason: activeDoc.modificationRestrictionReason,
+          hasDigitalSignature: activeDoc.hasDigitalSignature,
+        });
+        para.editable = paraDecision.editable;
+        para.disabledCode = paraDecision.code;
+        para.disabledReason = paraDecision.reason;
+      }
 
       const inspection: PageInspection = {
         pageIndex,
@@ -902,6 +950,7 @@ export class PdfJutsuEngine {
         cmapErrorCount,
         textObjects,
         lines,
+        paragraphs,
         nonTextObjects,
       };
       if (this.pageInspectionCache.size >= MAX_CACHED_INSPECTIONS) {
@@ -1584,6 +1633,737 @@ export class PdfJutsuEngine {
       fontReport,
       updatedBounds,
       shapedWithHarfBuzz,
+      fontSize: effectiveFontSize,
+      fillColor: effectiveColor,
+    };
+  }
+
+  /**
+   * Read-only live font coverage preview for a whole line.
+   */
+  async previewLineFontMatch(
+    pageIndex: number,
+    lineId: string,
+    draftText: string,
+    opts?: string | FontResolveOpts,
+  ): Promise<FontMatchReport> {
+    const pageInfo = this.inspectPage(pageIndex);
+    const line = pageInfo.lines.find((l) => l.id === lineId);
+    if (!line || line.objectIds.length === 0) {
+      throw new Error(`Line "${lineId}" not found on page ${pageIndex}.`);
+    }
+    return this.previewFontMatch(pageIndex, line.objectIds[0]!, draftText, opts);
+  }
+
+  /**
+   * Measures text width in PDF points using real HarfBuzz OpenType glyph advances.
+   */
+  private measureTextWidthPt(text: string, fontBytes: Uint8Array, fontSizePt: number): number {
+    if (!text) return 0;
+    const hb = shapeWithHarfBuzz(text, fontBytes);
+    return (hb.totalAdvanceUnits / (hb.unitsPerEm || 1000)) * fontSizePt;
+  }
+
+  /**
+   * Wraps paragraph text into lines fitting `maxWidthPt` using exact HarfBuzz advances.
+   */
+  private wrapTextWithHarfBuzz(
+    text: string,
+    fontBytes: Uint8Array,
+    fontSizePt: number,
+    maxWidthPt: number,
+  ): string[] {
+    const safeMax = Math.max(fontSizePt * 4, maxWidthPt);
+    const hardParas = text.replace(/\r\n/g, "\n").split("\n");
+    const wrapped: string[] = [];
+
+    for (const para of hardParas) {
+      const words = para.trim().split(/\s+/).filter(Boolean);
+      if (words.length === 0) {
+        wrapped.push("");
+        continue;
+      }
+      let current = words[0]!;
+      for (let i = 1; i < words.length; i++) {
+        const candidate = `${current} ${words[i]!}`;
+        if (this.measureTextWidthPt(candidate, fontBytes, fontSizePt) <= safeMax) {
+          current = candidate;
+        } else {
+          wrapped.push(current);
+          current = words[i]!;
+        }
+      }
+      wrapped.push(current);
+    }
+    return wrapped.filter((l, idx, arr) => l.length > 0 || arr.length === 1);
+  }
+
+  /**
+   * Phase 2 Whole-Line Editing:
+   * Removes EVERY original PDF text object belonging to `lineId` (including kerning splits and
+   * multi-span runs), replaces them with a cleanly positioned single line object, and runs
+   * full Phase 1 pre-edit HarfBuzz glyph checks + post-edit render verification + atomic rollback.
+   */
+  async editLine(
+    pageIndex: number,
+    lineId: string,
+    newText: string,
+    options?: EditTextOptions,
+  ): Promise<EditLineResult> {
+    const editT0 = nowMs();
+    const m = this.ensureInit();
+    const doc = this.ensureDoc();
+
+    if (!doc.canModify) {
+      throw new EditRefusedError(
+        "DOCUMENT_READ_ONLY",
+        doc.modificationRestrictionReason ||
+          "This PDF restricts content modification (modify=none). Editing is disabled.",
+      );
+    }
+    if (doc.hasDigitalSignature && !options?.allowSignedEdit) {
+      throw new EditRefusedError(
+        "DIGITALLY_SIGNED",
+        "This PDF contains a cryptographic digital signature. Editing text invalidates the signature; confirm editing a copy first.",
+      );
+    }
+    const newTextScript = checkScriptSupport(newText);
+    if (!newTextScript.supported) {
+      throw new EditRefusedError(
+        "UNSUPPORTED_SCRIPT",
+        newTextScript.reason || "This script is not yet supported for safe editing.",
+      );
+    }
+
+    const beforePageInfo = this.inspectPage(pageIndex);
+    const line = beforePageInfo.lines.find((l) => l.id === lineId);
+    if (!line || line.objectIds.length === 0) {
+      throw new Error(`Line "${lineId}" not found on page ${pageIndex}.`);
+    }
+
+    const lineDecision = evaluateLineEditability({
+      line,
+      canModify: doc.canModify,
+      modificationRestrictionReason: doc.modificationRestrictionReason,
+      hasDigitalSignature: doc.hasDigitalSignature,
+      allowSignedEdit: options?.allowSignedEdit,
+    });
+    if (!lineDecision.editable) {
+      throw new EditRefusedError(
+        lineDecision.code ?? "UNSUPPORTED_SCRIPT",
+        lineDecision.reason ?? "This line cannot be edited safely yet.",
+      );
+    }
+
+    // Single-object line fast path -> reuse editText directly (preserves exact Tier 1 embedded edits!)
+    if (line.objectIds.length === 1) {
+      const single = await this.editText(pageIndex, line.objectIds[0]!, newText, options);
+      return {
+        lineId,
+        pageIndex,
+        previousText: line.text,
+        newText,
+        removedObjectCount: 1,
+        createdObjectId: single.objectId,
+        fontReport: single.fontReport,
+        updatedBounds: single.updatedBounds,
+        fontSize: single.fontSize ?? line.fontSize,
+        fillColor: single.fillColor ?? line.fillColor ?? { r: 17, g: 17, b: 19, a: 255 },
+      };
+    }
+
+    // Multi-object line: remove ALL original objects in descending index order and write one clean object
+    const memberObjs = line.objectIds
+      .map((id) => beforePageInfo.textObjects.find((o) => o.id === id))
+      .filter((o): o is EditableTextObject => Boolean(o));
+    const primaryObjMeta =
+      [...memberObjs].sort((a, b) => b.text.trim().length - a.text.trim().length)[0] ?? memberObjs[0]!;
+
+    const diffScale = options?.baselineScale ?? 1.5;
+    if (!this.baselineRenderByPage.has(`${pageIndex}@${diffScale.toFixed(2)}`)) {
+      this.renderPage(pageIndex, diffScale, { captureBaseline: true });
+    }
+
+    const preEditBytes = new Uint8Array(this.getMaterializedBytes());
+    const preEditUndoLen = this.undoStack.length;
+    const preEditUndoBytes = this.undoStackBytes;
+    const preEditRedoStack = [...this.redoStack];
+    const preEditRois = [...(this.editedRectsByPage.get(pageIndex) ?? [])];
+    const verifyScale = Math.min(diffScale, 1.5);
+    const beforeVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+
+    const page = m.FPDF_LoadPage(doc.docPtr, pageIndex);
+    if (!page) throw new Error(`Page ${pageIndex} not found.`);
+
+    let updatedBounds: PdfRect = line.bounds;
+    let createdObjectId = "";
+    let effectiveFontSize = options?.fontSize ?? line.fontSize;
+    let effectiveColor: PdfColor = options?.fillColor ?? primaryObjMeta.fillColor;
+    let fontReport!: FontMatchReport;
+    const styleOrMatrixChanged = Boolean(
+      options?.fontSize !== undefined ||
+        options?.fillColor ||
+        options?.bold !== undefined ||
+        options?.italic !== undefined ||
+        options?.renderMode !== undefined ||
+        options?.rotationDeg !== undefined ||
+        options?.horizontalScale !== undefined ||
+        options?.preferredUserFontName ||
+        options?.preferredFallbackKey,
+    );
+
+    try {
+      const primaryHandle = m.FPDFPage_GetObject(page, primaryObjMeta.objectIndex);
+      if (!primaryHandle || m.FPDFPageObj_GetType(primaryHandle) !== FPDF_PAGEOBJ_TEXT) {
+        throw new Error(`Primary object ${primaryObjMeta.id} missing on page ${pageIndex}.`);
+      }
+
+      const oldMatrix = this.getObjMatrix(primaryHandle);
+      const origDecomp = decomposeTextMatrix(oldMatrix);
+      const renderMode = m.FPDFTextObj_GetTextRenderMode(primaryHandle);
+
+      const { fontSize, matrixScale, embeddedBytes, resolved } = await this.resolveObjectFont(
+        primaryHandle,
+        newText,
+        {
+          preferredUserFontName: options?.preferredUserFontName,
+          preferredFallbackKey: options?.preferredFallbackKey,
+          bold: options?.bold,
+          italic: options?.italic,
+        },
+      );
+      fontReport = resolved.report;
+      effectiveFontSize = options?.fontSize ?? fontSize;
+
+      // Pre-edit HarfBuzz glyph verification
+      if (resolved.replacementFontBytes) {
+        const cov = verifyShapedGlyphCoverage(newText, resolved.replacementFontBytes);
+        if (!cov.ok) {
+          throw new EditRefusedError(
+            "MISSING_GLYPHS",
+            `Chosen font "${resolved.report.resolvedFontName}" is missing glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Edit refused.`,
+            { missingChars: cov.missingChars },
+          );
+        }
+      } else if (resolved.report.tier === 1) {
+        if (embeddedBytes && extractSupportedCodePoints(embeddedBytes) !== null) {
+          const cov = verifyShapedGlyphCoverage(newText, embeddedBytes);
+          if (!cov.ok) {
+            throw new EditRefusedError(
+              "MISSING_GLYPHS",
+              `Embedded font "${resolved.report.originalFontName}" is missing glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Edit refused.`,
+              { missingChars: cov.missingChars },
+            );
+          }
+        }
+      } else {
+        throw new EditRefusedError(
+          "MISSING_GLYPHS",
+          `No verified font binary available for "${resolved.report.resolvedFontName}".`,
+          { missingChars: resolved.report.missingChars },
+        );
+      }
+
+      const resolvedName = resolved.report.resolvedFontName || "";
+      const resolvedFontIsBold = /bold|black|heavy/i.test(resolvedName);
+      const resolvedFontIsItalic = /italic|oblique/i.test(resolvedName);
+      const targetHorizScale = options?.horizontalScale ?? origDecomp.horizontalScale;
+      const targetRotDeg = options?.rotationDeg ?? origDecomp.rotationDeg;
+      const targetSkewX =
+        options?.italic === true
+          ? resolvedFontIsItalic
+            ? 0
+            : 0.2126
+          : options?.italic === false
+            ? 0
+            : origDecomp.skewX;
+
+      const applyStyle = (targetObj: number) => {
+        m.FPDFPageObj_SetFillColor(targetObj, effectiveColor.r, effectiveColor.g, effectiveColor.b, effectiveColor.a);
+        const explicitMode = options?.renderMode;
+        const needSyntheticBold = options?.bold === true && !resolvedFontIsBold;
+        if (explicitMode === 1) {
+          m.FPDFTextObj_SetTextRenderMode(targetObj, 1);
+          m.FPDFPageObj_SetStrokeColor(targetObj, effectiveColor.r, effectiveColor.g, effectiveColor.b, effectiveColor.a);
+          m.FPDFPageObj_SetStrokeWidth(targetObj, Math.max(0.4, effectiveFontSize * 0.045));
+        } else if (explicitMode === 2 || needSyntheticBold) {
+          m.FPDFTextObj_SetTextRenderMode(targetObj, 2);
+          m.FPDFPageObj_SetStrokeColor(targetObj, effectiveColor.r, effectiveColor.g, effectiveColor.b, effectiveColor.a);
+          m.FPDFPageObj_SetStrokeWidth(targetObj, Math.max(0.25, effectiveFontSize * 0.032));
+        } else if (explicitMode === 0 || options?.bold === false) {
+          m.FPDFTextObj_SetTextRenderMode(targetObj, 0);
+        } else if (renderMode >= 0) {
+          m.FPDFTextObj_SetTextRenderMode(targetObj, renderMode);
+        }
+      };
+
+      // Collect all sibling handles BEFORE mutating the page object array!
+      const sortedDescObjs = [...memberObjs].sort((a, b) => b.objectIndex - a.objectIndex);
+      const siblingHandles = sortedDescObjs
+        .map((o) => ({ meta: o, handle: m.FPDFPage_GetObject(page, o.objectIndex) }))
+        .filter((x) => x.handle);
+
+      this.pushUndoSnapshot();
+
+      if (resolved.report.tier === 1 && !resolved.replacementFontBytes) {
+        // Reuse primaryHandle in-place (keeps exact Tier 1 embedded font) & remove all OTHER siblings!
+        const u16Ptr = this.allocUtf16Le(newText);
+        try {
+          const ok = m.FPDFText_SetText(primaryHandle, u16Ptr);
+          if (!ok) throw new Error("FPDFText_SetText failed on Tier 1 line edit.");
+        } finally {
+          this.free(u16Ptr);
+        }
+        applyStyle(primaryHandle);
+        const targetScaleY =
+          options?.fontSize !== undefined && fontSize > 0
+            ? origDecomp.scaleY * (effectiveFontSize / fontSize)
+            : origDecomp.scaleY;
+        this.setObjMatrix(
+          primaryHandle,
+          composeTextMatrix({
+            scaleY: targetScaleY,
+            horizontalScale: targetHorizScale,
+            skewX: targetSkewX,
+            rotationDeg: targetRotDeg,
+            e: line.bounds.left,
+            f: line.baselineY,
+          }),
+        );
+        for (const item of siblingHandles) {
+          if (item.meta.objectIndex === primaryObjMeta.objectIndex) continue;
+          m.FPDFPage_RemoveObject(page, item.handle);
+          m.FPDFPageObj_Destroy(item.handle);
+        }
+        updatedBounds = this.getObjBounds(primaryHandle);
+        // Compute updated object index of primaryHandle
+        const totalNow = m.FPDFPage_CountObjects(page);
+        let foundIdx = -1;
+        for (let k = 0; k < totalNow; k++) {
+          if (m.FPDFPage_GetObject(page, k) === primaryHandle) {
+            foundIdx = k;
+            break;
+          }
+        }
+        createdObjectId = `p${pageIndex}-o${foundIdx >= 0 ? foundIdx : 0}`;
+      } else if (resolved.replacementFontBytes) {
+        // Remove EVERY original sibling handle, then insert 1 clean CID TrueType text object
+        const fontKey = `${resolved.report.resolvedFontName}:${resolved.replacementFontBytes.byteLength}`;
+        const loadedFont = this.loadFontIntoDoc(doc.docPtr, fontKey, resolved.replacementFontBytes);
+        const newObj = m.FPDFPageObj_CreateTextObj(
+          doc.docPtr,
+          loadedFont,
+          matrixScale > 0 ? effectiveFontSize / matrixScale : effectiveFontSize,
+        );
+        if (!newObj) throw new Error("FPDFPageObj_CreateTextObj failed on editLine.");
+
+        const u16Ptr = this.allocUtf16Le(newText);
+        try {
+          const ok = m.FPDFText_SetText(newObj, u16Ptr);
+          if (!ok) throw new Error("FPDFText_SetText failed on editLine replacement font.");
+        } finally {
+          this.free(u16Ptr);
+        }
+        applyStyle(newObj);
+        this.setObjMatrix(
+          newObj,
+          composeTextMatrix({
+            scaleY: origDecomp.scaleY,
+            horizontalScale: targetHorizScale,
+            skewX: targetSkewX,
+            rotationDeg: targetRotDeg,
+            e: line.bounds.left,
+            f: line.baselineY,
+          }),
+        );
+
+        for (const item of siblingHandles) {
+          m.FPDFPage_RemoveObject(page, item.handle);
+          m.FPDFPageObj_Destroy(item.handle);
+        }
+        const insertIdx = m.FPDFPage_CountObjects(page);
+        m.FPDFPage_InsertObject(page, newObj);
+        updatedBounds = this.getObjBounds(newObj);
+        createdObjectId = `p${pageIndex}-o${insertIdx}`;
+      }
+
+      m.FPDFPage_GenerateContent(page);
+
+      const roiUnion: PdfRect = {
+        left: Math.min(line.bounds.left, updatedBounds.left),
+        bottom: Math.min(line.bounds.bottom, updatedBounds.bottom),
+        right: Math.max(line.bounds.right, updatedBounds.right),
+        top: Math.max(line.bounds.top, updatedBounds.top),
+      };
+      const existingRois = this.editedRectsByPage.get(pageIndex) ?? [];
+      existingRois.push(roiUnion);
+      this.editedRectsByPage.set(pageIndex, existingRois);
+
+      doc.dirty = true;
+      this.invalidatePageCaches(pageIndex);
+    } finally {
+      m.FPDF_ClosePage(page);
+    }
+
+    const afterPageInfo = this.inspectPage(pageIndex);
+    const afterVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+    const ver = verifyPostEditMultiObjectLayout({
+      beforeBmp: beforeVerifyBmp,
+      afterBmp: afterVerifyBmp,
+      pageWidthPt: beforePageInfo.widthPt,
+      pageHeightPt: beforePageInfo.heightPt,
+      previousText: line.text,
+      newText,
+      styleOrMatrixChanged,
+      removedObjectIds: line.objectIds,
+      createdObjectIds: [createdObjectId],
+      oldBounds: line.bounds,
+      newLineBounds: [updatedBounds],
+      beforeObjects: beforePageInfo.textObjects,
+      afterObjects: afterPageInfo.textObjects,
+    });
+
+    if (!ver.ok) {
+      this.reloadActiveFromBytes(preEditBytes);
+      this.undoStack.length = preEditUndoLen;
+      this.undoStackBytes = preEditUndoBytes;
+      this.redoStack = preEditRedoStack;
+      if (preEditRois.length === 0) this.editedRectsByPage.delete(pageIndex);
+      else this.editedRectsByPage.set(pageIndex, preEditRois);
+      throw new EditRefusedError(
+        ver.code ?? "RENDER_VERIFICATION_FAILED",
+        ver.reason ?? "Post-edit verification failed; line edit was rolled back.",
+        { rolledBack: true },
+      );
+    }
+
+    this.lastEditMs = nowMs() - editT0;
+    return {
+      lineId,
+      pageIndex,
+      previousText: line.text,
+      newText,
+      removedObjectCount: line.objectIds.length,
+      createdObjectId,
+      fontReport,
+      updatedBounds,
+      fontSize: effectiveFontSize,
+      fillColor: effectiveColor,
+    };
+  }
+
+  /**
+   * Phase 2 Reflowing Paragraph Editing:
+   * Removes EVERY original PDF text object belonging to `paragraphId`, wraps `newText`
+   * into lines fitting `paragraph.maxWidthPt` using HarfBuzz advance widths, writes
+   * cleanly spaced replacement line objects, and runs full post-edit verification + rollback.
+   */
+  async editParagraph(
+    pageIndex: number,
+    paragraphId: string,
+    newText: string,
+    options?: EditTextOptions,
+  ): Promise<EditParagraphResult> {
+    const editT0 = nowMs();
+    const m = this.ensureInit();
+    const doc = this.ensureDoc();
+
+    if (!doc.canModify) {
+      throw new EditRefusedError(
+        "DOCUMENT_READ_ONLY",
+        doc.modificationRestrictionReason ||
+          "This PDF restricts content modification (modify=none). Editing is disabled.",
+      );
+    }
+    if (doc.hasDigitalSignature && !options?.allowSignedEdit) {
+      throw new EditRefusedError(
+        "DIGITALLY_SIGNED",
+        "This PDF contains a cryptographic digital signature. Editing text invalidates the signature; confirm editing a copy first.",
+      );
+    }
+    const newTextScript = checkScriptSupport(newText);
+    if (!newTextScript.supported) {
+      throw new EditRefusedError(
+        "UNSUPPORTED_SCRIPT",
+        newTextScript.reason || "This script is not yet supported for safe editing.",
+      );
+    }
+
+    const beforePageInfo = this.inspectPage(pageIndex);
+    const para = beforePageInfo.paragraphs.find((p) => p.id === paragraphId);
+    if (!para || para.objectIds.length === 0) {
+      throw new Error(`Paragraph "${paragraphId}" not found on page ${pageIndex}.`);
+    }
+
+    const paraDecision = evaluateParagraphEditability({
+      paragraph: para,
+      lines: beforePageInfo.lines,
+      canModify: doc.canModify,
+      modificationRestrictionReason: doc.modificationRestrictionReason,
+      hasDigitalSignature: doc.hasDigitalSignature,
+      allowSignedEdit: options?.allowSignedEdit,
+    });
+    if (!paraDecision.editable) {
+      throw new EditRefusedError(
+        paraDecision.code ?? "UNSUPPORTED_SCRIPT",
+        paraDecision.reason ?? "This paragraph cannot be edited safely yet.",
+      );
+    }
+
+    const memberLines = para.lineIds
+      .map((lid) => beforePageInfo.lines.find((l) => l.id === lid))
+      .filter((l): l is NonNullable<typeof l> => Boolean(l));
+    const firstLine = memberLines[0]!;
+
+    const memberObjs = para.objectIds
+      .map((oid) => beforePageInfo.textObjects.find((o) => o.id === oid))
+      .filter((o): o is EditableTextObject => Boolean(o));
+    const primaryObjMeta = memberObjs[0]!;
+
+    const diffScale = options?.baselineScale ?? 1.5;
+    if (!this.baselineRenderByPage.has(`${pageIndex}@${diffScale.toFixed(2)}`)) {
+      this.renderPage(pageIndex, diffScale, { captureBaseline: true });
+    }
+
+    const preEditBytes = new Uint8Array(this.getMaterializedBytes());
+    const preEditUndoLen = this.undoStack.length;
+    const preEditUndoBytes = this.undoStackBytes;
+    const preEditRedoStack = [...this.redoStack];
+    const preEditRois = [...(this.editedRectsByPage.get(pageIndex) ?? [])];
+    const verifyScale = Math.min(diffScale, 1.5);
+    const beforeVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+
+    const page = m.FPDF_LoadPage(doc.docPtr, pageIndex);
+    if (!page) throw new Error(`Page ${pageIndex} not found.`);
+
+    let writtenLines: string[] = [];
+    const createdObjectIds: string[] = [];
+    const newLineBounds: PdfRect[] = [];
+    let effectiveFontSize = options?.fontSize ?? para.fontSize;
+    let effectiveColor: PdfColor = options?.fillColor ?? primaryObjMeta.fillColor;
+    let fontReport!: FontMatchReport;
+
+    try {
+      const primaryHandle = m.FPDFPage_GetObject(page, primaryObjMeta.objectIndex);
+      if (!primaryHandle || m.FPDFPageObj_GetType(primaryHandle) !== FPDF_PAGEOBJ_TEXT) {
+        throw new Error(`Primary object ${primaryObjMeta.id} missing on page ${pageIndex}.`);
+      }
+
+      const oldMatrix = this.getObjMatrix(primaryHandle);
+      const origDecomp = decomposeTextMatrix(oldMatrix);
+      const renderMode = m.FPDFTextObj_GetTextRenderMode(primaryHandle);
+
+      const { fontSize, matrixScale, embeddedBytes, resolved } = await this.resolveObjectFont(
+        primaryHandle,
+        newText,
+        {
+          preferredUserFontName: options?.preferredUserFontName,
+          preferredFallbackKey: options?.preferredFallbackKey,
+          bold: options?.bold,
+          italic: options?.italic,
+        },
+      );
+      fontReport = resolved.report;
+      effectiveFontSize = options?.fontSize ?? fontSize;
+
+      // Resolve a concrete TrueType font binary for HarfBuzz line wrapping + multi-line CID creation
+      let fontBytesForWrap = resolved.replacementFontBytes;
+      if (!fontBytesForWrap) {
+        // When Tier 1 embedded font matched, prefer embedded TTF bytes if valid, else resolve Tier 4 metric fallback
+        if (embeddedBytes && extractSupportedCodePoints(embeddedBytes) !== null) {
+          fontBytesForWrap = embeddedBytes;
+        } else {
+          const fbKey: FallbackFontKey = /serif/i.test(para.fontName)
+            ? "serif"
+            : /mono|courier/i.test(para.fontName)
+              ? "mono"
+              : "sans";
+          const fbRes = await this.resolveObjectFont(primaryHandle, newText, {
+            preferredFallbackKey: fbKey,
+            bold: options?.bold,
+            italic: options?.italic,
+          });
+          fontBytesForWrap = fbRes.resolved.replacementFontBytes;
+          fontReport = fbRes.resolved.report;
+        }
+      }
+
+      if (!fontBytesForWrap) {
+        throw new EditRefusedError(
+          "MISSING_GLYPHS",
+          "No verified TrueType font binary available to measure and reflow this paragraph safely.",
+        );
+      }
+
+      // Pre-edit HarfBuzz glyph coverage verification
+      const cov = verifyShapedGlyphCoverage(newText, fontBytesForWrap);
+      if (!cov.ok) {
+        throw new EditRefusedError(
+          "MISSING_GLYPHS",
+          `Chosen font "${fontReport.resolvedFontName}" is missing glyphs for: ${cov.missingChars.slice(0, 8).join(", ")}. Paragraph edit refused.`,
+          { missingChars: cov.missingChars },
+        );
+      }
+
+      // Compute HarfBuzz-measured wrapped lines within the paragraph's column width
+      const availableWidth = Math.min(
+        para.maxWidthPt + 4,
+        beforePageInfo.widthPt - para.bounds.left - 14,
+      );
+      writtenLines = this.wrapTextWithHarfBuzz(
+        newText,
+        fontBytesForWrap,
+        effectiveFontSize,
+        availableWidth,
+      );
+
+      const fontKey = `${fontReport.resolvedFontName}:${fontBytesForWrap.byteLength}`;
+      const loadedFont = this.loadFontIntoDoc(doc.docPtr, fontKey, fontBytesForWrap);
+
+      // Collect all original paragraph object handles in descending index order BEFORE removing!
+      const sortedDescObjs = [...memberObjs].sort((a, b) => b.objectIndex - a.objectIndex);
+      const oldHandles = sortedDescObjs
+        .map((o) => m.FPDFPage_GetObject(page, o.objectIndex))
+        .filter((h): h is number => Boolean(h));
+
+      this.pushUndoSnapshot();
+
+      for (const h of oldHandles) {
+        m.FPDFPage_RemoveObject(page, h);
+        m.FPDFPageObj_Destroy(h);
+      }
+
+      const lineHeight = para.lineHeightPt > 0 ? para.lineHeightPt : effectiveFontSize * 1.35;
+      const startBaselineY = firstLine.baselineY;
+      const startLeftX = para.bounds.left;
+      const resolvedName = fontReport.resolvedFontName || "";
+      const resolvedFontIsBold = /bold|black|heavy/i.test(resolvedName);
+
+      for (let li = 0; li < writtenLines.length; li++) {
+        const lineText = writtenLines[li]!;
+        if (!lineText.trim()) continue;
+        const newObj = m.FPDFPageObj_CreateTextObj(
+          doc.docPtr,
+          loadedFont,
+          matrixScale > 0 ? effectiveFontSize / matrixScale : effectiveFontSize,
+        );
+        if (!newObj) throw new Error("FPDFPageObj_CreateTextObj failed during paragraph reflow.");
+
+        const u16Ptr = this.allocUtf16Le(lineText);
+        try {
+          const ok = m.FPDFText_SetText(newObj, u16Ptr);
+          if (!ok) throw new Error("FPDFText_SetText failed during paragraph reflow.");
+        } finally {
+          this.free(u16Ptr);
+        }
+
+        m.FPDFPageObj_SetFillColor(newObj, effectiveColor.r, effectiveColor.g, effectiveColor.b, effectiveColor.a);
+        if (options?.bold === true && !resolvedFontIsBold) {
+          m.FPDFTextObj_SetTextRenderMode(newObj, 2);
+          m.FPDFPageObj_SetStrokeColor(newObj, effectiveColor.r, effectiveColor.g, effectiveColor.b, effectiveColor.a);
+          m.FPDFPageObj_SetStrokeWidth(newObj, Math.max(0.25, effectiveFontSize * 0.032));
+        } else if (renderMode >= 0) {
+          m.FPDFTextObj_SetTextRenderMode(newObj, renderMode);
+        }
+
+        this.setObjMatrix(
+          newObj,
+          composeTextMatrix({
+            scaleY: origDecomp.scaleY,
+            horizontalScale: options?.horizontalScale ?? origDecomp.horizontalScale,
+            skewX: origDecomp.skewX,
+            rotationDeg: 0,
+            e: startLeftX,
+            f: startBaselineY - li * lineHeight,
+          }),
+        );
+
+        const insertIdx = m.FPDFPage_CountObjects(page);
+        m.FPDFPage_InsertObject(page, newObj);
+        createdObjectIds.push(`p${pageIndex}-o${insertIdx}`);
+        newLineBounds.push(this.getObjBounds(newObj));
+      }
+
+      m.FPDFPage_GenerateContent(page);
+
+      const unionNew = newLineBounds.reduce<PdfRect>(
+        (acc, r) => ({
+          left: Math.min(acc.left, r.left),
+          bottom: Math.min(acc.bottom, r.bottom),
+          right: Math.max(acc.right, r.right),
+          top: Math.max(acc.top, r.top),
+        }),
+        para.bounds,
+      );
+      const roiUnion: PdfRect = {
+        left: Math.min(para.bounds.left, unionNew.left),
+        bottom: Math.min(para.bounds.bottom, unionNew.bottom),
+        right: Math.max(para.bounds.right, unionNew.right),
+        top: Math.max(para.bounds.top, unionNew.top),
+      };
+      const existingRois = this.editedRectsByPage.get(pageIndex) ?? [];
+      existingRois.push(roiUnion);
+      this.editedRectsByPage.set(pageIndex, existingRois);
+
+      doc.dirty = true;
+      this.invalidatePageCaches(pageIndex);
+    } finally {
+      m.FPDF_ClosePage(page);
+    }
+
+    const afterPageInfo = this.inspectPage(pageIndex);
+    const afterVerifyBmp = this.renderPageBitmapRaw(pageIndex, verifyScale);
+    const ver = verifyPostEditMultiObjectLayout({
+      beforeBmp: beforeVerifyBmp,
+      afterBmp: afterVerifyBmp,
+      pageWidthPt: beforePageInfo.widthPt,
+      pageHeightPt: beforePageInfo.heightPt,
+      previousText: para.text,
+      newText,
+      styleOrMatrixChanged: Boolean(options?.fontSize || options?.fillColor || options?.bold),
+      removedObjectIds: para.objectIds,
+      createdObjectIds,
+      oldBounds: para.bounds,
+      newLineBounds,
+      beforeObjects: beforePageInfo.textObjects,
+      afterObjects: afterPageInfo.textObjects,
+    });
+
+    if (!ver.ok) {
+      this.reloadActiveFromBytes(preEditBytes);
+      this.undoStack.length = preEditUndoLen;
+      this.undoStackBytes = preEditUndoBytes;
+      this.redoStack = preEditRedoStack;
+      if (preEditRois.length === 0) this.editedRectsByPage.delete(pageIndex);
+      else this.editedRectsByPage.set(pageIndex, preEditRois);
+      throw new EditRefusedError(
+        ver.code ?? "RENDER_VERIFICATION_FAILED",
+        ver.reason ?? "Post-edit verification failed; paragraph edit was rolled back.",
+        { rolledBack: true },
+      );
+    }
+
+    const updatedBounds = newLineBounds.reduce<PdfRect>(
+      (acc, r) => ({
+        left: Math.min(acc.left, r.left),
+        bottom: Math.min(acc.bottom, r.bottom),
+        right: Math.max(acc.right, r.right),
+        top: Math.max(acc.top, r.top),
+      }),
+      para.bounds,
+    );
+
+    this.lastEditMs = nowMs() - editT0;
+    return {
+      paragraphId,
+      pageIndex,
+      previousText: para.text,
+      newText,
+      removedObjectCount: para.objectIds.length,
+      writtenLines,
+      createdObjectIds,
+      fontReport,
+      updatedBounds,
       fontSize: effectiveFontSize,
       fillColor: effectiveColor,
     };

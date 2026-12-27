@@ -44,12 +44,33 @@ async function dispatch(method: string, p: Record<string, unknown> = {}): Promis
         p.newText as string,
         p.options as Parameters<PdfJutsuEngine["editText"]>[3],
       );
+    case "editLine":
+      return engine.editLine(
+        p.pageIndex as number,
+        p.lineId as string,
+        p.newText as string,
+        p.options as Parameters<PdfJutsuEngine["editLine"]>[3],
+      );
+    case "editParagraph":
+      return engine.editParagraph(
+        p.pageIndex as number,
+        p.paragraphId as string,
+        p.newText as string,
+        p.options as Parameters<PdfJutsuEngine["editParagraph"]>[3],
+      );
     case "previewFontMatch":
       return engine.previewFontMatch(
         p.pageIndex as number,
         p.objectId as string,
         p.draftText as string,
         p.opts as Parameters<PdfJutsuEngine["previewFontMatch"]>[3],
+      );
+    case "previewLineFontMatch":
+      return engine.previewLineFontMatch(
+        p.pageIndex as number,
+        p.lineId as string,
+        p.draftText as string,
+        p.opts as Parameters<PdfJutsuEngine["previewLineFontMatch"]>[3],
       );
     case "duplicateTextObject":
       return engine.duplicateTextObject(

@@ -345,6 +345,64 @@ dialog::backdrop {
   background: rgba(148, 163, 184, 0.08);
 }
 
+.pj-paragraph-outline {
+  position: absolute;
+  pointer-events: none;
+  border: 1.5px dashed var(--accent);
+  border-radius: 4px;
+  background: rgba(200, 50, 35, 0.04);
+  z-index: 4;
+}
+
+.pj-scope-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-canvas);
+  gap: 2px;
+}
+
+.pj-scope-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 120ms var(--ease-snappy), color 120ms var(--ease-snappy);
+}
+
+.pj-scope-btn:hover {
+  color: var(--text-primary);
+}
+
+.pj-scope-btn[aria-pressed="true"] {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.pj-inline-unreliable {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--status-fallback) 40%, transparent);
+  background: var(--status-fallback-bg);
+  color: var(--status-fallback);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
 @keyframes pj-pop-in {
   from {
     opacity: 0;

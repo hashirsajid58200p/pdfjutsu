@@ -124,6 +124,16 @@ export interface EditableTextObject {
   disabledReason?: string;
 }
 
+export interface TextWordGroup {
+  id: string;
+  objectIds: string[];
+  text: string;
+  bounds: PdfRect;
+  direction: "ltr" | "rtl";
+  fontName: string;
+  fontSize: number;
+}
+
 export interface TextLineGroup {
   id: string;
   pageIndex: number;
@@ -131,10 +141,47 @@ export interface TextLineGroup {
   text: string;
   bounds: PdfRect;
   fontName: string;
+  fontFamily?: string;
   fontSize: number;
+  fontWeight?: number;
+  isItalic?: boolean;
+  fillColor?: PdfColor;
+  rotationDeg?: number;
+  baselineY: number;
+  direction: "ltr" | "rtl";
   isRtl: boolean;
   columnIndex: number;
   paragraphIndex: number;
+  paragraphId: string;
+  words: TextWordGroup[];
+  /** False when underlying CMap/ToUnicode extraction is unreliable (show original line to user). */
+  extractionReliable: boolean;
+  extractionNote?: string;
+  editable?: boolean;
+  disabledCode?: EditRefusalCode;
+  disabledReason?: string;
+}
+
+export interface TextParagraphGroup {
+  id: string;
+  pageIndex: number;
+  lineIds: string[];
+  objectIds: string[];
+  text: string;
+  bounds: PdfRect;
+  direction: "ltr" | "rtl";
+  alignment: "left" | "right" | "center" | "justify";
+  columnIndex: number;
+  fontName: string;
+  fontFamily: string;
+  fontSize: number;
+  lineHeightPt: number;
+  maxWidthPt: number;
+  extractionReliable: boolean;
+  extractionNote?: string;
+  editable?: boolean;
+  disabledCode?: EditRefusalCode;
+  disabledReason?: string;
 }
 
 export interface EditablePageObject {
@@ -166,6 +213,7 @@ export interface PageInspection {
   cmapErrorCount: number;
   textObjects: EditableTextObject[];
   lines: TextLineGroup[];
+  paragraphs: TextParagraphGroup[];
   nonTextObjects: EditablePageObject[];
 }
 
@@ -218,6 +266,33 @@ export interface EditTextResult {
   shapedWithHarfBuzz: boolean;
   fontSize?: number;
   fillColor?: PdfColor;
+}
+
+export interface EditLineResult {
+  lineId: string;
+  pageIndex: number;
+  previousText: string;
+  newText: string;
+  removedObjectCount: number;
+  createdObjectId: string;
+  fontReport: FontMatchReport;
+  updatedBounds: PdfRect;
+  fontSize: number;
+  fillColor: PdfColor;
+}
+
+export interface EditParagraphResult {
+  paragraphId: string;
+  pageIndex: number;
+  previousText: string;
+  newText: string;
+  removedObjectCount: number;
+  writtenLines: string[];
+  createdObjectIds: string[];
+  fontReport: FontMatchReport;
+  updatedBounds: PdfRect;
+  fontSize: number;
+  fillColor: PdfColor;
 }
 
 export interface TextSearchMatch {
