@@ -1,0 +1,1511 @@
+{
+  "generatedAt": "2026-12-27T06:37:42.492Z",
+  "license": "MIT / CC0 self-authored shareable test corpus",
+  "totalFiles": 50,
+  "totalBytes": 2041066,
+  "missingExternalProducersNote": [
+    "Microsoft Word (Windows/macOS desktop export)",
+    "Google Docs (native web Download as PDF export)",
+    "Canva (native web PDF Print/Standard export)",
+    "LaTeX (TeXLive pdflatex/xelatex/lualatex — not installed in container)",
+    "InPage (proprietary legacy Windows Urdu desktop publisher)"
+  ],
+  "files": [
+    {
+      "id": "01-chrome-audit-suite",
+      "file": "01-chrome-audit-suite.pdf",
+      "category": "audit-suite",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "English subset line (adds missing '9' and 'A')",
+          "script": "latin",
+          "expectedSourceText": "Quarterly budget review for northern depot: $2,400 due on 12 May 2026.",
+          "expectedExtractProbe": "Quarterly budget review",
+          "replacementText": "Annual budget review for northern depot: $9,400 due on 19 May 2026.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Quarterly budget"
+        },
+        {
+          "label": "Urdu sentence (Naskh)",
+          "script": "urdu-naskh",
+          "expectedSourceText": "پاکستان میں دستاویزات کی درست ترمیم اب براؤزر میں ممکن ہے۔",
+          "expectedExtractProbe": "پاکستان",
+          "replacementText": "اردو دستاویز کی درست تبدیلی مکمل ہوگئی ہے۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "پاکستان",
+          "anchorLabel": "[2] URDU SENTENCE",
+          "nextAnchorLabel": "[3] HINDI LINE"
+        },
+        {
+          "label": "Hindi line (Devanagari)",
+          "script": "hindi",
+          "expectedSourceText": "भारत में दस्तावेज़ संपादन अब सीधे ब्राउज़र में सुरक्षित रूप से उपलब्ध है।",
+          "expectedExtractProbe": "भारत",
+          "replacementText": "हिंदी दस्तावेज़ का सटीक संपादन अब पूरी तरह तैयार है।",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "भारत",
+          "anchorLabel": "[3] HINDI LINE",
+          "nextAnchorLabel": "[4] CHINESE LINE"
+        },
+        {
+          "label": "Chinese line (Simplified CJK)",
+          "script": "chinese",
+          "expectedSourceText": "本地浏览器文档编辑工具支持中文段落的无损修改与导出。",
+          "expectedExtractProbe": "本地浏览器",
+          "replacementText": "中文文档现已支持离线精准排版与无损保存。",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "本地",
+          "anchorLabel": "[4] CHINESE LINE",
+          "nextAnchorLabel": "[5] WRAPPED PARAGRAPH"
+        },
+        {
+          "label": "Wrapped paragraph (4 lines, reflow check)",
+          "script": "latin",
+          "expectedSourceText": "When a user revises an existing paragraph inside a printed report, the editor should group all four lines into one reflowable block so adding extra words wraps cleanly without overlapping the next line or overflowing the right margin.",
+          "expectedExtractProbe": "When a user revises",
+          "replacementText": "When a team member significantly expands and revises an existing paragraph inside a printed quarterly report, the PDF editor must automatically reflow every remaining word across lines cleanly.",
+          "expectedUnit": "paragraph",
+          "expectedLineCount": 4,
+          "matchHint": "When a user revises",
+          "anchorLabel": "[5] WRAPPED PARAGRAPH"
+        }
+      ],
+      "byteLength": 89149,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "02-chrome-latin-subset",
+      "file": "02-chrome-latin-subset.pdf",
+      "category": "latin",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Subsetted DejaVu Sans edit introducing missing glyphs (A, Q, Z, 9, 8)",
+          "script": "latin",
+          "expectedSourceText": "Total fee due: $1,240 before closing time.",
+          "expectedExtractProbe": "Total fee due",
+          "replacementText": "Adjusted Quota Zone fee: $9,840 before closing time.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Total fee due"
+        }
+      ],
+      "byteLength": 16593,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "03-chrome-latin-wrapped",
+      "file": "03-chrome-latin-wrapped.pdf",
+      "category": "latin",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Justified 4-line wrapped paragraph reflow",
+          "script": "latin",
+          "expectedSourceText": "Regular inspection of optical sensors prevents unexpected calibration drift during peak operating hours.",
+          "expectedExtractProbe": "Regular inspection",
+          "replacementText": "Weekly scheduled inspection of precision optical sensors prevents unexpected calibration drift across every regional depot during peak operating hours.",
+          "expectedUnit": "paragraph",
+          "expectedLineCount": 4,
+          "matchHint": "Regular inspection"
+        }
+      ],
+      "byteLength": 17791,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "04-chrome-latin-multicolumn",
+      "file": "04-chrome-latin-multicolumn.pdf",
+      "category": "multicolumn",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Left column line isolated from right column",
+          "script": "latin",
+          "expectedSourceText": "North Branch Update",
+          "expectedExtractProbe": "North Branch Update",
+          "replacementText": "North Hub Weekly Status",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "North Branch"
+        }
+      ],
+      "byteLength": 20733,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "05-chrome-latin-table",
+      "file": "05-chrome-latin-table.pdf",
+      "category": "table",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Single table cell edit without merging adjacent columns",
+          "script": "latin",
+          "expectedSourceText": "Cloud Hosting",
+          "expectedExtractProbe": "Cloud Hosting",
+          "replacementText": "Edge Hosting",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "Cloud Hosting"
+        }
+      ],
+      "byteLength": 21220,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "06-chrome-latin-styled-rotated",
+      "file": "06-chrome-latin-styled-rotated.pdf",
+      "category": "styled",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Colored heading edit preserving color & font size",
+          "script": "latin",
+          "expectedSourceText": "Confidential Draft — Review Copy",
+          "expectedExtractProbe": "Confidential Draft",
+          "replacementText": "Final Release — Approved Copy",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Confidential Draft"
+        }
+      ],
+      "byteLength": 26097,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "07-chrome-urdu-naskh",
+      "file": "07-chrome-urdu-naskh.pdf",
+      "category": "urdu-naskh",
+      "producerType": "chromium-print",
+      "script": "urdu-naskh",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Urdu Naskh sentence replacement",
+          "script": "urdu-naskh",
+          "expectedSourceText": "یہ معاہدہ فریقین کے مابین باہمی رضامندی سے طے پایا ہے۔",
+          "expectedExtractProbe": "معاہدہ",
+          "replacementText": "یہ نیا معاہدہ مکمل تصدیق کے بعد نافذ العمل ہے۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "معاہدہ"
+        }
+      ],
+      "byteLength": 21524,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "08-chrome-urdu-nastaliq",
+      "file": "08-chrome-urdu-nastaliq.pdf",
+      "category": "urdu-nastaliq",
+      "producerType": "chromium-print",
+      "script": "urdu-nastaliq",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Urdu Nastaliq sentence edit (tests diagonal GPOS + Nastaliq preservation)",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "تمام طلبہ اور اساتذہ کو مطلع کیا جاتا ہے کہ سالانہ امتحانات مارچ میں شروع ہوں گے۔",
+          "expectedExtractProbe": "امتحانات",
+          "replacementText": "سالانہ امتحانات کا نیا شیڈول یکم اپریل سے نافذ ہوگا۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "امتحانات"
+        }
+      ],
+      "byteLength": 79888,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "09-chrome-urdu-nastaliq-wrapped",
+      "file": "09-chrome-urdu-nastaliq-wrapped.pdf",
+      "category": "urdu-nastaliq",
+      "producerType": "chromium-print",
+      "script": "urdu-nastaliq",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Wrapped Urdu Nastaliq multi-line paragraph",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "موجودہ دور میں اردو دستاویزات کو براؤزر کے اندر محفوظ طریقے سے ترمیم کرنا ایک اہم ضرورت بن چکا ہے۔",
+          "expectedExtractProbe": "دستاویزات",
+          "replacementText": "جدید دور میں اردو پی ڈی ایف فائلوں کی درست ترمیم اب ممکن ہے۔",
+          "expectedUnit": "paragraph",
+          "expectedLineCount": 4,
+          "matchHint": "دستاویزات"
+        }
+      ],
+      "byteLength": 90690,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "10-libreoffice-urdu-naskh",
+      "file": "10-libreoffice-urdu-naskh.pdf",
+      "category": "urdu-naskh",
+      "producerType": "libreoffice-writer-docx",
+      "script": "urdu-naskh",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Urdu Naskh sentence",
+          "script": "urdu-naskh",
+          "expectedSourceText": "یہ دستاویز لبرے آفس کے ذریعے اردو نسخ خط میں تیار کی گئی ہے۔",
+          "expectedExtractProbe": "دستاویز",
+          "replacementText": "یہ دستاویز کامیابی سے ترمیم کر دی گئی ہے۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "دستاویز"
+        }
+      ],
+      "byteLength": 28522,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "11-libreoffice-urdu-nastaliq",
+      "file": "11-libreoffice-urdu-nastaliq.pdf",
+      "category": "urdu-nastaliq",
+      "producerType": "libreoffice-writer-docx",
+      "script": "urdu-nastaliq",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Urdu Nastaliq sentence",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "پاکستان میں دفتری خط و کتابت کے لیے نستعلیق خط سب سے زیادہ استعمال ہوتا ہے۔",
+          "expectedExtractProbe": "نستعلیق",
+          "replacementText": "نستعلیق خط میں اردو تحریر کی درست تبدیلی۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "نستعلیق"
+        }
+      ],
+      "byteLength": 24081,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "12-chrome-urdu-table",
+      "file": "12-chrome-urdu-table.pdf",
+      "category": "table",
+      "producerType": "chromium-print",
+      "script": "urdu-naskh",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Urdu table cell edit",
+          "script": "urdu-naskh",
+          "expectedSourceText": "سیاہی کارتوس",
+          "expectedExtractProbe": "سیاہی",
+          "replacementText": "پرنٹر ٹونر پیک",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "سیاہی"
+        }
+      ],
+      "byteLength": 28561,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "13-chrome-urdu-bidi-mixed",
+      "file": "13-chrome-urdu-bidi-mixed.pdf",
+      "category": "bidi",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Mixed BiDi Urdu + currency + phone number",
+          "script": "bidi",
+          "expectedSourceText": "کل بل کی رقم PKR 52,500 مقرر ہے اور رابطہ نمبر +92-300-1234567 درج ہے۔",
+          "expectedExtractProbe": "52,500",
+          "replacementText": "کل بل کی رقم PKR 68,900 مقرر ہے اور رابطہ نمبر +92-321-7654321 درج ہے۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "52,500"
+        }
+      ],
+      "byteLength": 31756,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "14-chrome-arabic-naskh",
+      "file": "14-chrome-arabic-naskh.pdf",
+      "category": "arabic",
+      "producerType": "chromium-print",
+      "script": "arabic",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Arabic Naskh sentence with Lam-Alef ligatures",
+          "script": "arabic",
+          "expectedSourceText": "لا يجوز تعديل البنود الأساسية إلا بموافقة خطية من الطرفين.",
+          "expectedExtractProbe": "تعديل",
+          "replacementText": "يسمح بتحديث البنود بعد المراجعة القانونية الكاملة.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "تعديل"
+        }
+      ],
+      "byteLength": 19805,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "15-chrome-arabic-diacritics",
+      "file": "15-chrome-arabic-diacritics.pdf",
+      "category": "arabic",
+      "producerType": "chromium-print",
+      "script": "arabic",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Vocalized Arabic with combining harakat marks",
+          "script": "arabic",
+          "expectedSourceText": "يُحَافِظُ المُحَرِّرُ عَلَى التَّشْكِيلِ وَالحَرَكَاتِ وَالشَّدَّةِ دُونَ تَشْوِيهٍ.",
+          "expectedExtractProbe": "التَّشْكِيلِ",
+          "replacementText": "تَمَّ تَحْدِيثُ النَّصِّ المَشْكُولِ بِنَجَاحٍ تَامٍّ.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "المُحَر"
+        }
+      ],
+      "byteLength": 22256,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "16-chrome-arabic-bidi-mixed",
+      "file": "16-chrome-arabic-bidi-mixed.pdf",
+      "category": "bidi",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Arabic + English + Western & Arabic-Indic digits",
+          "script": "bidi",
+          "expectedSourceText": "يدعم محرك PDFJutsu معالجة ملفات PDF محلياً بنسبة 100% لعام ٢٠٢٦ دون اتصال.",
+          "expectedExtractProbe": "PDFJutsu",
+          "replacementText": "يوفر نظام PDFJutsu تحريراً آمناً بنسبة 100% لعام ٢٠٢٧ محلياً.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "PDFJutsu"
+        }
+      ],
+      "byteLength": 28111,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "17-libreoffice-arabic-docx",
+      "file": "17-libreoffice-arabic-docx.pdf",
+      "category": "arabic",
+      "producerType": "libreoffice-writer-docx",
+      "script": "arabic",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Arabic sentence",
+          "script": "arabic",
+          "expectedSourceText": "نؤكد استلام الطلب التجاري ومراجعة جميع البنود المالية بدقة تامة.",
+          "expectedExtractProbe": "التجاري",
+          "replacementText": "تمت الموافقة النهائية على جميع البنود المالية.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "التجاري"
+        }
+      ],
+      "byteLength": 22529,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "18-chrome-arabic-table",
+      "file": "18-chrome-arabic-table.pdf",
+      "category": "table",
+      "producerType": "chromium-print",
+      "script": "arabic",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Arabic table cell edit",
+          "script": "arabic",
+          "expectedSourceText": "الترجمة المعتمدة للعقود",
+          "expectedExtractProbe": "الترجمة",
+          "replacementText": "التدقيق اللغوي الفوري",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "الترجمة"
+        }
+      ],
+      "byteLength": 19070,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "19-chrome-hindi-sans",
+      "file": "19-chrome-hindi-sans.pdf",
+      "category": "hindi",
+      "producerType": "chromium-print",
+      "script": "hindi",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Hindi Devanagari conjuncts & matras edit",
+          "script": "hindi",
+          "expectedSourceText": "संयुक्त अक्षर जैसे क्षत्रिय, विज्ञान, और प्रदर्शन का सही प्रतिपादन अनिवार्य है।",
+          "expectedExtractProbe": "विज्ञान",
+          "replacementText": "देवनागरी लिपि में सभी मात्राओं और संयुक्ताक्षरों का सही मुद्रण आवश्यक है।",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "संयुक्त"
+        }
+      ],
+      "byteLength": 17957,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "20-chrome-hindi-serif",
+      "file": "20-chrome-hindi-serif.pdf",
+      "category": "hindi",
+      "producerType": "chromium-print",
+      "script": "hindi",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Wrapped Hindi Serif paragraph edit",
+          "script": "hindi",
+          "expectedSourceText": "इस वर्ष ग्रामीण क्षेत्रों के विद्यालयों में डिजिटल पुस्तकालय की स्थापना",
+          "expectedExtractProbe": "पुस्तकालय",
+          "replacementText": "आगामी सत्र में सभी विद्यालयों में आधुनिक विज्ञान प्रयोगशाला स्थापित की जाएगी।",
+          "expectedUnit": "paragraph",
+          "expectedLineCount": 4,
+          "matchHint": "ग्रामीण"
+        }
+      ],
+      "byteLength": 20231,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "21-chrome-hindi-mixed-latin",
+      "file": "21-chrome-hindi-mixed-latin.pdf",
+      "category": "bidi",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Mixed Hindi + English + Rupee currency",
+          "script": "hindi",
+          "expectedSourceText": "कुल देय राशि ₹48,900 (INR) है — संदर्भ संख्या DOC-2026-912।",
+          "expectedExtractProbe": "48,900",
+          "replacementText": "कुल संशोधित राशि ₹54,200 (INR) है — संदर्भ संख्या DOC-2026-999।",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "48,900"
+        }
+      ],
+      "byteLength": 25729,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "22-libreoffice-hindi-docx",
+      "file": "22-libreoffice-hindi-docx.pdf",
+      "category": "hindi",
+      "producerType": "libreoffice-writer-docx",
+      "script": "hindi",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Hindi sentence",
+          "script": "hindi",
+          "expectedSourceText": "सभी विभागों को सूचित किया जाता है कि वार्षिक लेखा परीक्षा अगले सप्ताह प्रारंभ होगी।",
+          "expectedExtractProbe": "वार्षिक",
+          "replacementText": "वार्षिक लेखा परीक्षा अब अगले माह प्रारंभ की जाएगी।",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "वार्षिक"
+        }
+      ],
+      "byteLength": 18161,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "23-chrome-hindi-table",
+      "file": "23-chrome-hindi-table.pdf",
+      "category": "table",
+      "producerType": "chromium-print",
+      "script": "hindi",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Hindi table cell edit",
+          "script": "hindi",
+          "expectedSourceText": "भौतिक विज्ञान",
+          "expectedExtractProbe": "भौतिक",
+          "replacementText": "रसायन विज्ञान",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "भौतिक"
+        }
+      ],
+      "byteLength": 16997,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "24-chrome-chinese-simplified",
+      "file": "24-chrome-chinese-simplified.pdf",
+      "category": "chinese",
+      "producerType": "chromium-print",
+      "script": "chinese",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Simplified Chinese line edit",
+          "script": "chinese",
+          "expectedSourceText": "产品规格说明书（简体中文）",
+          "expectedExtractProbe": "产品规格",
+          "replacementText": "新版设备技术手册（修订版）",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "产品规格"
+        }
+      ],
+      "byteLength": 128449,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "25-chrome-chinese-traditional",
+      "file": "25-chrome-chinese-traditional.pdf",
+      "category": "chinese",
+      "producerType": "chromium-print",
+      "script": "chinese",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Traditional Chinese Serif sentence edit",
+          "script": "chinese",
+          "expectedSourceText": "本公司將於本週六凌晨二時進行資料庫備份與安全更新作業。",
+          "expectedExtractProbe": "資料庫",
+          "replacementText": "系統安全升級作業已提前於週五晚間順利完成。",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "資料庫"
+        }
+      ],
+      "byteLength": 120982,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "26-chrome-chinese-mixed-latin",
+      "file": "26-chrome-chinese-mixed-latin.pdf",
+      "category": "chinese",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Mixed Chinese + SKU + Yen amount",
+          "script": "chinese",
+          "expectedSourceText": "商品编号 SKU-9082 实付总额 ¥12,800 CNY，预计 2026-12-30 送达。",
+          "expectedExtractProbe": "SKU-9082",
+          "replacementText": "商品编号 SKU-9099 实付总额 ¥15,600 CNY，预计 2027-01-05 送达。",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "SKU-9082"
+        }
+      ],
+      "byteLength": 48847,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "27-libreoffice-chinese-docx",
+      "file": "27-libreoffice-chinese-docx.pdf",
+      "category": "chinese",
+      "producerType": "libreoffice-writer-docx",
+      "script": "chinese",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Simplified Chinese sentence",
+          "script": "chinese",
+          "expectedSourceText": "本文件用于测试简体中文段落的提取、选择与无损文本替换能力。",
+          "expectedExtractProbe": "简体中文",
+          "replacementText": "所有简体中文内容均已在本地完成无损更新。",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "简体中文"
+        }
+      ],
+      "byteLength": 30943,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "28-chrome-multiscript-4lang",
+      "file": "28-chrome-multiscript-4lang.pdf",
+      "category": "bidi",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Urdu Nastaliq line inside 5-script notice",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "ہنگامی راستوں کو ہر وقت کھلا اور محفوظ رکھیں۔",
+          "expectedExtractProbe": "ہنگامی",
+          "replacementText": "ہنگامی اخراج کے تمام دروازے کھلے رکھیں۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "ہنگامی"
+        }
+      ],
+      "byteLength": 106005,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "29-chrome-bidi-ltr-base",
+      "file": "29-chrome-bidi-ltr-base.pdf",
+      "category": "bidi",
+      "producerType": "chromium-print",
+      "script": "mixed",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LTR English sentence containing inline RTL Urdu quote",
+          "script": "bidi",
+          "expectedSourceText": "The registry records the Urdu title \"قومی کتاب خانہ\" alongside reference ID REG-402.",
+          "expectedExtractProbe": "REG-402",
+          "replacementText": "The registry records the Urdu title \"مرکزی کتب خانہ\" alongside reference ID REG-905.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "REG-402"
+        }
+      ],
+      "byteLength": 24917,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "30-libreoffice-word-memo",
+      "file": "30-libreoffice-word-memo.pdf",
+      "category": "latin",
+      "producerType": "libreoffice-writer-docx",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX Latin wrapped paragraph",
+          "script": "latin",
+          "expectedSourceText": "Please review the quarterly infrastructure budget before Friday afternoon.",
+          "expectedExtractProbe": "quarterly infrastructure",
+          "replacementText": "Please review the updated annual infrastructure budget before Monday noon.",
+          "expectedUnit": "paragraph",
+          "expectedLineCount": 3,
+          "matchHint": "quarterly infrastructure"
+        }
+      ],
+      "byteLength": 52659,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "31-libreoffice-word-table",
+      "file": "31-libreoffice-word-table.pdf",
+      "category": "table",
+      "producerType": "libreoffice-writer-docx",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice DOCX table total cell",
+          "script": "latin",
+          "expectedSourceText": "$2,450.00",
+          "expectedExtractProbe": "$2,450.00",
+          "replacementText": "$3,890.00",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "$2,450.00"
+        }
+      ],
+      "byteLength": 39282,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "32-libreoffice-calc-sheet",
+      "file": "32-libreoffice-calc-sheet.pdf",
+      "category": "table",
+      "producerType": "libreoffice-calc",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "LibreOffice Calc spreadsheet cell",
+          "script": "latin",
+          "expectedSourceText": "Design Studio",
+          "expectedExtractProbe": "Design Studio",
+          "replacementText": "Product Design",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "Design Studio"
+        }
+      ],
+      "byteLength": 27247,
+      "pdfInfo": {
+        "producer": "LibreOffice 26.2.7.3 (X86_64)",
+        "creator": "Calc",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "33-chrome-canva-style-flyer",
+      "file": "33-chrome-canva-style-flyer.pdf",
+      "category": "styled",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Vector poster price edit without disturbing SVG background",
+          "script": "latin",
+          "expectedSourceText": "$49 USD — INCLUDES WORKBOOK",
+          "expectedExtractProbe": "$49 USD",
+          "replacementText": "$75 USD — FULL STUDIO KIT",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "$49 USD"
+        }
+      ],
+      "byteLength": 28419,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "34-chrome-latex-style-paper",
+      "file": "34-chrome-latex-style-paper.pdf",
+      "category": "multicolumn",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Academic paper title edit preserving serif layout",
+          "script": "latin",
+          "expectedSourceText": "Deterministic Glyph Positioning in Subsetted PDF Streams",
+          "expectedExtractProbe": "Deterministic Glyph",
+          "replacementText": "Verified Glyph Positioning in Multilingual PDF Streams",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Deterministic Glyph"
+        }
+      ],
+      "byteLength": 29233,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "35-gs-redistilled-latin",
+      "file": "35-gs-redistilled-latin.pdf",
+      "category": "latin",
+      "producerType": "ghostscript-pdfwrite",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Ghostscript pdfwrite re-distilled Latin heading",
+          "script": "latin",
+          "expectedSourceText": "INTERNAL MEMORANDUM — Q4 OPERATIONS",
+          "expectedExtractProbe": "INTERNAL MEMORANDUM",
+          "replacementText": "EXTERNAL BULLETIN — Q1 OPERATIONS",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "INTERNAL MEMORANDUM"
+        }
+      ],
+      "byteLength": 44788,
+      "pdfInfo": {
+        "producer": "GPL Ghostscript 10.06.0",
+        "creator": "Writer",
+        "pdfVersion": "1.5",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "36-acroform-application",
+      "file": "36-acroform-application.pdf",
+      "category": "form",
+      "producerType": "pdf-lib-acroform",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "AcroForm static heading + interactive form field presence",
+          "script": "latin",
+          "expectedSourceText": "APPLICANT REGISTRATION FORM",
+          "expectedExtractProbe": "APPLICANT REGISTRATION",
+          "replacementText": "CANDIDATE ENROLLMENT FORM",
+          "expectedUnit": "field",
+          "expectedLineCount": 1,
+          "matchHint": "APPLICANT REGISTRATION"
+        }
+      ],
+      "byteLength": 4980,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "37-chrome-multipage-5p",
+      "file": "37-chrome-multipage-5p.pdf",
+      "category": "latin",
+      "producerType": "chromium-print",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Multi-page document page 1 line edit",
+          "script": "latin",
+          "expectedSourceText": "Warehouse Lot #LOT-0010 status: VERIFIED — 140 pallets accounted for.",
+          "expectedExtractProbe": "LOT-0010",
+          "replacementText": "Warehouse Lot #LOT-0010 status: AUDITED — 165 pallets accounted for.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "LOT-0010"
+        }
+      ],
+      "byteLength": 23096,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 5,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "38-scan-latin-150dpi",
+      "file": "38-scan-latin-150dpi.pdf",
+      "category": "scan",
+      "producerType": "raster-scan-150dpi",
+      "script": "latin",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Scanned Latin invoice (image-only; must detect as scanned, no direct text edit)",
+          "script": "latin",
+          "expectedSourceText": "",
+          "expectedExtractProbe": "",
+          "replacementText": "",
+          "expectedUnit": "none",
+          "expectedLineCount": 0
+        }
+      ],
+      "byteLength": 81803,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "39-scan-urdu-150dpi",
+      "file": "39-scan-urdu-150dpi.pdf",
+      "category": "scan",
+      "producerType": "raster-scan-150dpi",
+      "script": "urdu-nastaliq",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Scanned Urdu Nastaliq notice (image-only; must detect as scanned)",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "",
+          "expectedExtractProbe": "",
+          "replacementText": "",
+          "expectedUnit": "none",
+          "expectedLineCount": 0
+        }
+      ],
+      "byteLength": 56212,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "40-signed-latin-pkcs7",
+      "file": "40-signed-latin-pkcs7.pdf",
+      "category": "signed",
+      "producerType": "pkcs7-signed-libreoffice",
+      "script": "latin",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Digitally signed Latin PDF (must detect signature & warn before editing)",
+          "script": "latin",
+          "expectedSourceText": "INTERNAL MEMORANDUM — Q4 OPERATIONS",
+          "expectedExtractProbe": "INTERNAL MEMORANDUM",
+          "replacementText": "MODIFIED MEMORANDUM",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "INTERNAL MEMORANDUM"
+        }
+      ],
+      "byteLength": 61674,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "Writer",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "41-signed-urdu-pkcs7",
+      "file": "41-signed-urdu-pkcs7.pdf",
+      "category": "signed",
+      "producerType": "pkcs7-signed-chromium",
+      "script": "urdu-naskh",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Digitally signed Urdu Naskh PDF (must detect signature & warn)",
+          "script": "urdu-naskh",
+          "expectedSourceText": "تجارتی معاہدہ اور شرائط",
+          "expectedExtractProbe": "تجارتی",
+          "replacementText": "ترمیم شدہ معاہدہ",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "تجارتی"
+        }
+      ],
+      "byteLength": 30510,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "42-password-user-aes256",
+      "file": "42-password-user-aes256.pdf",
+      "category": "password",
+      "producerType": "qpdf-aes256-user-pw",
+      "script": "latin",
+      "password": "pdfjutsu-test",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "AES-256 user-password PDF (reject without password, open with password)",
+          "script": "latin",
+          "expectedSourceText": "Operations Summary",
+          "expectedExtractProbe": "Operations Summary",
+          "replacementText": "Operations Audit 2026",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Operations Summary"
+        }
+      ],
+      "byteLength": 18115,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "yes (print:yes copy:yes change:yes addNotes:yes algorithm:AES-256)"
+      }
+    },
+    {
+      "id": "43-password-owner-restricted",
+      "file": "43-password-owner-restricted.pdf",
+      "category": "password",
+      "producerType": "qpdf-aes256-owner-restricted",
+      "script": "latin",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Owner-password restricted PDF (empty user password, modify=none)",
+          "script": "latin",
+          "expectedSourceText": "Quarterly Expense Ledger",
+          "expectedExtractProbe": "Quarterly Expense",
+          "replacementText": "Modified Expense Ledger",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "Quarterly Expense"
+        }
+      ],
+      "byteLength": 22788,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "yes (print:yes copy:no change:no addNotes:no algorithm:AES-256)"
+      }
+    },
+    {
+      "id": "44-acroform-voucher",
+      "file": "44-acroform-voucher.pdf",
+      "category": "form",
+      "producerType": "pdf-lib-acroform",
+      "script": "latin",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "AcroForm reimbursement voucher heading",
+          "script": "latin",
+          "expectedSourceText": "TAX & EXPENSE REIMBURSEMENT VOUCHER",
+          "expectedExtractProbe": "REIMBURSEMENT VOUCHER",
+          "replacementText": "TRAVEL & EXPENSE CLAIM VOUCHER",
+          "expectedUnit": "field",
+          "expectedLineCount": 1,
+          "matchHint": "REIMBURSEMENT VOUCHER"
+        }
+      ],
+      "byteLength": 3780,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "45-legacy-urdu-no-tounicode",
+      "file": "45-legacy-urdu-no-tounicode.pdf",
+      "category": "legacy-non-unicode-urdu",
+      "producerType": "legacy-urdu-stripped-tounicode",
+      "script": "urdu-nastaliq",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": true,
+      "legacyNote": "Simulates legacy Urdu PDFs (e.g. old InPage / Noori Nastaliq print drivers) with missing /ToUnicode CMap: visually renders crisp Nastaliq Urdu, but text extraction fails or emits replacement characters.",
+      "auditCases": [
+        {
+          "label": "Legacy Urdu without /ToUnicode CMap (visual Urdu, broken extraction)",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "سرکاری اعلامیہ — محکمہ تعلیم",
+          "expectedExtractProbe": "اعلامیہ",
+          "replacementText": "نیا اعلامیہ",
+          "expectedUnit": "line",
+          "expectedLineCount": 1
+        }
+      ],
+      "byteLength": 80261,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "46-chrome-urdu-kufi-poster",
+      "file": "46-chrome-urdu-kufi-poster.pdf",
+      "category": "urdu-naskh",
+      "producerType": "chromium-print",
+      "script": "urdu-naskh",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Urdu Noto Kufi Arabic line edit",
+          "script": "urdu-naskh",
+          "expectedSourceText": "مقام: ایکسپو سینٹر کراچی — داخلہ بالکل مفت ہے۔",
+          "expectedExtractProbe": "کراچی",
+          "replacementText": "مقام: الحمرا ہال لاہور — داخلہ مفت ہے۔",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "کراچی"
+        }
+      ],
+      "byteLength": 22462,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "47-chrome-arabic-sans",
+      "file": "47-chrome-arabic-sans.pdf",
+      "category": "arabic",
+      "producerType": "chromium-print",
+      "script": "arabic",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Arabic Noto Sans Arabic sentence edit",
+          "script": "arabic",
+          "expectedSourceText": "افتح أي ملف مستند مباشرة من جهازك دون الحاجة لإنشاء حساب.",
+          "expectedExtractProbe": "مستند",
+          "replacementText": "يمكنك تحرير المستندات محلياً بسرعة وأمان كامل.",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "مستند"
+        }
+      ],
+      "byteLength": 19323,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "48-chrome-hindi-narrow-cols",
+      "file": "48-chrome-hindi-narrow-cols.pdf",
+      "category": "multicolumn",
+      "producerType": "chromium-print",
+      "script": "hindi",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Hindi two-column isolation & edit",
+          "script": "hindi",
+          "expectedSourceText": "उत्तरी क्षेत्र",
+          "expectedExtractProbe": "उत्तरी",
+          "replacementText": "पश्चिमी क्षेत्र",
+          "expectedUnit": "line",
+          "expectedLineCount": 1,
+          "matchHint": "उत्तरी"
+        }
+      ],
+      "byteLength": 18318,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "49-chrome-chinese-table",
+      "file": "49-chrome-chinese-table.pdf",
+      "category": "table",
+      "producerType": "chromium-print",
+      "script": "chinese",
+      "expectedEditable": true,
+      "isLegacyNonUnicode": false,
+      "auditCases": [
+        {
+          "label": "Chinese table cell edit",
+          "script": "chinese",
+          "expectedSourceText": "铝合金散热支架",
+          "expectedExtractProbe": "铝合金",
+          "replacementText": "碳纤维支撑框架",
+          "expectedUnit": "cell",
+          "expectedLineCount": 1,
+          "matchHint": "铝合金"
+        }
+      ],
+      "byteLength": 74494,
+      "pdfInfo": {
+        "producer": "Skia/PDF m159",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.4",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    },
+    {
+      "id": "50-legacy-urdu-ascii-cmap",
+      "file": "50-legacy-urdu-ascii-cmap.pdf",
+      "category": "legacy-non-unicode-urdu",
+      "producerType": "legacy-urdu-inpage-style-ascii-cmap",
+      "script": "urdu-nastaliq",
+      "expectedEditable": false,
+      "isLegacyNonUnicode": true,
+      "legacyNote": "Simulates InPage 2000/3.x legacy custom 8-bit font encoding: renders visual Urdu Nastaliq glyphs while /ToUnicode maps CIDs to scrambled Latin ASCII characters.",
+      "auditCases": [
+        {
+          "label": "Legacy Urdu with InPage-style scrambled ASCII /ToUnicode (extracts gibberish)",
+          "script": "urdu-nastaliq",
+          "expectedSourceText": "سرکاری اعلامیہ — محکمہ تعلیم",
+          "expectedExtractProbe": "اعلامیہ",
+          "replacementText": "نیا اعلامیہ",
+          "expectedUnit": "line",
+          "expectedLineCount": 1
+        }
+      ],
+      "byteLength": 134028,
+      "pdfInfo": {
+        "producer": "pdf-lib (https://github.com/Hopding/pdf-lib)",
+        "creator": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+        "pdfVersion": "1.7",
+        "pages": 1,
+        "encrypted": "no"
+      }
+    }
+  ]
+}

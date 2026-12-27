@@ -14,7 +14,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "tsc -p tsconfig.json --emitDeclarationOnly false --noEmit false",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:baseline": "vitest run tests/phase0.baseline.test.ts"
   },
   "dependencies": {
     "@embedpdf/pdfium": "2.15.1",
